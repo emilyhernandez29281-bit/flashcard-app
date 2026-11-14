@@ -1,7 +1,7 @@
 {
-  "name": "Flashcards",
-  "short_name": "Flashcards",
-  "description": "Create, practice, and organize language flashcards.",
+  "name": "Tomato Tails",
+  "short_name": "Tomato Tails",
+  "description": "Grow your vocabulary with cozy language flashcards.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

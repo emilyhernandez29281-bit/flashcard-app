@@ -1,5 +1,26 @@
 document.addEventListener("DOMContentLoaded", async function (){
 const startButton = document.getElementById("startButton");
+const landingPage = document.getElementById("landingPage");
+const landingStart = document.getElementById("landingStart");
+const landingSignIn = document.getElementById("landingSignIn");
+
+function enterAppFromLanding() {
+    landingPage.hidden = true;
+    document.body.classList.remove("landing-open");
+    try {
+        sessionStorage.setItem("tomatoTailsLandingSeen", "true");
+    } catch {}
+}
+
+landingStart.addEventListener("click", enterAppFromLanding);
+landingSignIn.addEventListener("click", enterAppFromLanding);
+
+try {
+    if (sessionStorage.getItem("tomatoTailsLandingSeen") === "true") {
+        enterAppFromLanding();
+    }
+} catch {}
+
 const flashcontent = document.getElementById("flashcard-content");
 const options = document.getElementById("options");
 const createcard = document.getElementById("createcard");
@@ -19,6 +40,9 @@ const backbtn3= document.getElementById("backbutton3");
 const backbtn4= document.getElementById("backbutton4");
 const backbtn5 = document.getElementById("backbutton5");
 const startpractice = document.getElementById("startpractice");
+const optionsMenu = document.getElementById("seperateoptions");
+const mainOptionsPage = document.getElementById("mainOptionsPage");
+const proStudyModesPage = document.getElementById("proStudyModesPage");
 const scrollcards =document.getElementById("scrollcards");
 const masterFilter=document.getElementById("masterFilter");
 const langscreen= document.getElementById("langscreen");
@@ -26,14 +50,28 @@ const langoptions=document.getElementById("langoptions");
 const addlangbtn= document.getElementById("addlangbtn");
 const deletelangbtn= document.getElementById("deletelangbtn");
 const cardCategory = document.getElementById("cardCategory");
-const categoryButtons = document.querySelectorAll(".category-btn");
+let categoryButtons = document.querySelectorAll(".category-btn");
 const categoryButtonsContainer = document.querySelector(".category-buttons");
 const cardPronunciationInput = document.getElementById("cardPronunciation");
+const cardSentenceInput = document.getElementById("cardSentence");
 const cardSettingsButton = document.getElementById("cardSettingsButton");
 const createCardSubmitButton = document.getElementById("createCardSubmitButton");
 const cardSettingsPanel = document.getElementById("cardSettingsPanel");
 const showPronunciationSetting = document.getElementById("showPronunciationSetting");
+const showSentenceSetting = document.getElementById("showSentenceSetting");
 const showCategorySetting = document.getElementById("showCategorySetting");
+const authScreen = document.getElementById("authScreen");
+const authForm = document.getElementById("authForm");
+const authEmail = document.getElementById("authEmail");
+const authPassword = document.getElementById("authPassword");
+const forgotPasswordButton = document.getElementById("forgotPasswordButton");
+let passwordRecovery = new URLSearchParams(window.location.search).has("reset-password")
+    || new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
+const authMessage = document.getElementById("authMessage");
+const authLoading = document.getElementById("authLoading");
+const signInButton = document.getElementById("signInButton");
+const signUpButton = document.getElementById("signUpButton");
+const signOutButton = document.getElementById("signOutButton");
 // Adjust these values to fine-tune each frame on the main board.
 // left: move right (+) or left (-); top: move down (+) or up (-).
 const dogFrames = [
@@ -55,27 +93,18 @@ const upsetDogHeads = [
     { src: "upsetdog7.png", headWidth: 325.92, headLeft: 91.77, headTop: -10.05 },
     { src: "upsetdog8.png", headWidth: 324.10, headLeft: 91.45, headTop: -9.95 }
 ];
-const LAST_VISIT_KEY = "lastVisit";
+const dogSpeechBubble = document.getElementById("dogSpeechBubble");
+const dogStudyReminders = [
+    "Where'd you go? I saved us a tomato!",
+    "It's lonely here without you and a tomato.",
+    "My tummy's rumbling and I'm getting grumpy.",
+    "Miss you more... dreaming of juicy tomatoes!",
+    "Really miss you! Getting so hungry for tomatoes.",
+    "Miss you lots... I'd gobble a whole bowl!",
+    "A whole week! Miss you tons. Tomato feast soon?",
+    "I miss you... and my tummy misses tomatoes, too."
+];
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
-
-function getDaysAway() {
-    try {
-        const lastVisit = Number(localStorage.getItem(LAST_VISIT_KEY));
-        const now = Date.now();
-        const daysAway = Number.isFinite(lastVisit) && lastVisit > 0
-            ? Math.max(0, Math.floor((now - lastVisit) / MILLISECONDS_PER_DAY))
-            : 0;
-
-        // Save this visit only after using the previous one to choose the mood.
-        localStorage.setItem(LAST_VISIT_KEY, String(now));
-        return daysAway;
-    } catch (error) {
-        console.warn("The dog's away-time mood could not be saved.", error);
-        return 0;
-    }
-}
-
-const daysAway = getDaysAway();
 const errorMessage = document.getElementById("errorMessage");
 const deletedContainer = document.getElementById("deletedContainer");
 const searchBar = document.getElementById("searchBar");
@@ -90,6 +119,81 @@ const confirmDeleteBtn = document.getElementById("confirmDeleteBtn");
 const cancelDeleteBtn = document.getElementById("cancelDeleteBtn");
 const mainBoard=document.getElementById("mainBoard");
 const redBoard=document.getElementById("redBoard");
+// Keep both popups anchored to the illustrated panel, including when the
+// collection screen temporarily hides the board.
+document.body.appendChild(deletePopup);
+let popupPanelCenter = { x:0.5056, y:0.55 };
+function positionAppPopups() {
+    const scene = document.getElementById("start").getBoundingClientRect();
+    const panel = redBoard.getBoundingClientRect();
+    if (!scene.width || !scene.height) return;
+    if (panel.width && panel.height) {
+        popupPanelCenter = {
+            x:(panel.left + panel.width / 2 - scene.left) / scene.width,
+            y:(panel.top + panel.height / 2 - scene.top) / scene.height
+        };
+    }
+    for (const popup of [deletePopup, document.getElementById("namePopup"), document.getElementById("goalPopup")]) {
+        popup.style.left = `${scene.left + scene.width * popupPanelCenter.x}px`;
+        popup.style.top = `${scene.top + scene.height * popupPanelCenter.y}px`;
+    }
+}
+function showDeletePopup() {
+    deletePopup.classList.toggle("category-delete-popup", deleteTarget.type === "category");
+    const popupTitle = deletePopup.querySelector("h2");
+    if (popupTitle) {
+        const targetLabel = deleteTarget.type === "language"
+            ? "this language"
+            : deleteTarget.type === "set"
+                ? "this set"
+                : deleteTarget.type === "category"
+                    ? "this category"
+                : deleteTarget.type === "cards"
+                    ? "these cards"
+                    : "this card";
+        popupTitle.textContent = `are you sure you want to delete ${targetLabel}?`;
+        popupTitle.style.fontSize = "10px";
+        requestAnimationFrame(() => {
+            let fontSize = 10;
+            while ((popupTitle.scrollHeight > popupTitle.clientHeight || popupTitle.scrollWidth > popupTitle.clientWidth)
+                && fontSize > 7) {
+                fontSize -= 0.5;
+                popupTitle.style.fontSize = `${fontSize}px`;
+            }
+        });
+    }
+    positionAppPopups();
+    deletePopup.classList.remove("popup-hidden");
+}
+window.addEventListener("resize", positionAppPopups);
+window.addEventListener("scroll", positionAppPopups, { passive:true });
+window.visualViewport?.addEventListener("resize", positionAppPopups);
+redBoard.addEventListener("load", positionAppPopups);
+new ResizeObserver(positionAppPopups).observe(document.getElementById("start"));
+
+// Safari can preserve form-control focus and a stale visual viewport when a
+// background tab is restored. Release that focus before suspension, then
+// remeasure the collection after the tab becomes visible again.
+function releaseCollectionToolbarFocus() {
+    if (!document.body.classList.contains("alt-bg")) return;
+    const activeElement = document.activeElement;
+    if (activeElement?.matches("input, select, textarea")) activeElement.blur();
+}
+
+function refreshRestoredCollectionLayout() {
+    if (!document.body.classList.contains("alt-bg")) return;
+    requestAnimationFrame(() => {
+        positionAppPopups();
+        notesContainer.querySelectorAll(".note-card-details").forEach(fitCollectionCard);
+    });
+}
+
+window.addEventListener("pagehide", releaseCollectionToolbarFocus);
+window.addEventListener("pageshow", refreshRestoredCollectionLayout);
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseCollectionToolbarFocus();
+    else refreshRestoredCollectionLayout();
+});
 const leafOnRedBoard = document.getElementById("leafOnRedBoard");
 const collectionViewToggle = document.getElementById("collectionViewToggle");
 const gridViewBtn = document.getElementById("gridViewBtn");
@@ -97,32 +201,130 @@ const tableViewBtn = document.getElementById("tableViewBtn");
 const calendarViewBtn = document.getElementById("calendarViewBtn");
 const goalAchievement = document.getElementById("goalAchievement");
 const achievementGif = document.getElementById("achievementGif");
+const masteredAnimation = document.getElementById("masteredAnimation");
+const masteredGif = document.getElementById("masteredGif");
+// Keep the celebration above the practice card's separate stacking context.
+document.body.appendChild(masteredAnimation);
+let masteryPlaying = false;
+let masteryTimer;
+let masteryAnimationToken = 0;
+let masteryCardId = null;
+let masteryQueueIndex = -1;
+
+function positionMasteredAnimation() {
+    if (!masteryPlaying) return;
+    const rect = redBoard.getBoundingClientRect();
+    Object.assign(masteredAnimation.style, {
+        top: `${rect.top + 8}px`, left: `${rect.left}px`,
+        width: `${rect.width}px`, height: `${rect.height}px`
+    });
+}
+window.addEventListener("resize", positionMasteredAnimation);
+
+function hideMasteredAnimation({ preserveMasteryContext = false } = {}) {
+    masteryAnimationToken += 1;
+    clearTimeout(masteryTimer);
+    masteredGif.onload = null;
+    masteredGif.onerror = null;
+    masteredAnimation.hidden = true;
+    scrollcards.classList.remove("mastery-playing");
+    scrollcards.inert = false;
+    mainBoard.classList.remove("mastery-playing");
+    masteryPlaying = false;
+    if (!preserveMasteryContext) {
+        masteryCardId = null;
+        masteryQueueIndex = -1;
+    }
+}
+
+function playMasteredAnimation(onComplete) {
+    hideMasteredAnimation({ preserveMasteryContext:true });
+    const animationToken = masteryAnimationToken;
+    masteryPlaying = true;
+    scrollcards.classList.add("mastery-playing");
+    mainBoard.classList.add("mastery-playing");
+    positionMasteredAnimation();
+    masteredAnimation.hidden = false;
+    const finish = () => {
+        if (animationToken !== masteryAnimationToken) return;
+        hideMasteredAnimation();
+        onComplete();
+    };
+    // Play one full loop (36 frames, 3.96 seconds) after the GIF loads.
+    masteredGif.onload = () => {
+        clearTimeout(masteryTimer);
+        masteryTimer = window.setTimeout(finish, 3960);
+    };
+    masteredGif.onerror = finish;
+    masteryTimer = window.setTimeout(finish, 10000);
+    masteredGif.src = `masteredgiff.gif?play=${Date.now()}`;
+}
 const returnToOptionsBtn = document.getElementById("returnToOptionsBtn");
 const keepPracticingBtn = document.getElementById("keepPracticingBtn");
 
 let currentDogIndex=0;
-let inactivityDogMoodDay = daysAway;
+let inactivityDogMoodDay = 0;
 let previewDogDay = Math.min(inactivityDogMoodDay, upsetDogHeads.length);
 let inactivityDogMoodActive = inactivityDogMoodDay > 0;
 let currentLanguage=null;
 let currentSet = null;
+let creationSaving = false;
 let collectionView = "grid";
 let collectionCalendarMonth = null;
+let collectionCalendarYear = null;
+let collectionCalendarShowingMonths = true;
 let achievementPlaying = false;
 let dailyGoalReached = false;
 
-const loadedData = await window.flashcardStorage.initialize();
+let loadedData = await window.flashcardStorage.initialize();
+let initialAuthenticatedUser = null;
+let initialAuthError = null;
+
+try {
+    const { data, error } = await window.supabaseClient.auth.getSession();
+    if (error) throw error;
+    initialAuthenticatedUser = data.session?.user || null;
+    if (initialAuthenticatedUser) {
+        if (!passwordRecovery) {
+            setAuthBusy(true);
+            setSignInLoading(true);
+        }
+        loadedData = await window.flashcardStorage.useSupabase(
+            initialAuthenticatedUser,
+            loadedData
+        );
+    }
+} catch (error) {
+    initialAuthError = error;
+    console.error("Supabase could not restore the account.", error);
+}
 
 let sessionGoal = loadedData.settings.sessionGoal;   // user sets this
-let sessionProgress = 0; // how many cards studied (reveal clicks)
+let sessionGoalMode = loadedData.settings.sessionGoalMode === "master" ? "master" : "study";
+let sessionMasteredCards = new Set();
+let previousMasteredCards = new Set(loadedData.cards.filter(card => card.status === "mastered").map(card => card.id));
+let masteryGoalUpdateTimer = null;
+let lastStudiedAt = Number(loadedData.settings.lastStudiedAt) || 0;
+let sessionProgress = 0; // reveals reached at the start or through Next
+let countCurrentPracticeReveal = true;
 let tomatoes = loadedData.settings.tomatoes;
+let vendingTomatoes = loadedData.settings.vendingTomatoes || 0;
+let snackChallenges = SnackChallenges.normalize(loadedData.settings.snackChallenges);
 let showPronunciationField = loadedData.settings.showPronunciationField !== false;
+let showSentenceField = loadedData.settings.showSentenceField !== false;
 let showCategoryField = loadedData.settings.showCategoryField !== false;
 let showTablePronunciationColumn = loadedData.settings.showTablePronunciationColumn !== false;
 let showTablePropertyColumn = loadedData.settings.showTablePropertyColumn !== false;
+let showTableSentenceRows = loadedData.settings.showTableSentenceRows !== false;
 let practiceReverseSides = loadedData.settings.practiceReverseSides === true;
 let practiceShowPronunciation = loadedData.settings.practiceShowPronunciation === true;
 let practiceShowCategory = loadedData.settings.practiceShowCategory === true;
+let practiceTypingEnabled = loadedData.settings.practiceTypingEnabled === true;
+let practiceShowTimer = loadedData.settings.practiceShowTimer !== false;
+globalThis.practiceCardFilter = loadedData.settings.practiceCardFilter || "all";
+let spacedRepetitionSchedule = loadedData.settings.spacedRepetitionSchedule && typeof loadedData.settings.spacedRepetitionSchedule === "object"
+    ? loadedData.settings.spacedRepetitionSchedule
+    : {};
 let goalCompletionDates = Array.isArray(loadedData.settings.goalCompletionDates)
     ? loadedData.settings.goalCompletionDates
     : [];
@@ -133,23 +335,45 @@ function saveSession() {
 
 const tomatoText = document.getElementById("tomatoText");
 
+const goalPopup = document.getElementById("goalPopup");
+const goalPopupInput = document.getElementById("goalPopupInput");
+const goalPopupMode = document.getElementById("goalPopupMode");
+const goalPopupError = document.getElementById("goalPopupError");
+const goalPopupFilter = document.getElementById("goalPopupFilter");
 tomatoText.addEventListener("click", () => {
-    const newGoal = prompt("How many cards would you like to study?", sessionGoal);
-
-    if (newGoal === null) return;
-
-    const goal = Math.floor(Number(newGoal));
-
-    if (!Number.isFinite(goal) || goal < 1) {
-        alert("Please enter a whole number of at least 1.");
+    if (goalPopup.open) return;
+    goalPopupInput.value = sessionGoal;
+    goalPopupMode.value = sessionGoalMode;
+    goalPopupFilter.value = globalThis.practiceCardFilter || "all";
+    goalPopupError.textContent = "";
+    goalPopup.showModal();
+    positionAppPopups();
+    goalPopupInput.focus();
+    goalPopupInput.select();
+});
+document.getElementById("goalPopupForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const goal = Number(goalPopupInput.value);
+    if (!Number.isSafeInteger(goal) || goal < 1) {
+        goalPopupError.textContent = "Please enter a whole number of at least 1.";
+        goalPopupInput.focus();
         return;
     }
-
+    const filter = goalPopupFilter.value;
+    if (!["all", "mastered", "unmastered", ...categories].includes(filter)) return;
+    const filterChanged = filter !== (globalThis.practiceCardFilter || "all");
+    if (sessionGoalMode !== goalPopupMode.value || filterChanged) resetMeter();
+    globalThis.practiceCardFilter = filter;
     sessionGoal = goal;
+    sessionGoalMode = goalPopupMode.value;
     dailyGoalReached = false;
     saveSession();
+    goalPopup.close();
+    if (filterChanged) restartFilteredPractice();
     updateMeter();
 });
+goalPopupInput.addEventListener("input", () => { goalPopupError.textContent = ""; });
+document.getElementById("goalPopupCancel").addEventListener("click", () => goalPopup.close());
 
 function updateDog(){
     inactivityDogMoodActive = false;
@@ -180,9 +404,13 @@ function subtractDog(){
 
 function setDogFrame(index){
     const frame = dogFrames[index];
+    dogphoto.setAttribute("data-dog-frame", String(index + 1));
+    dogphoto.setAttribute("data-speech-side", index % 2 ? "left" : "right");
+    dogSpeechBubble.hidden = false;
+    dogSpeechBubble.textContent = "Happy you're here! Let's grow together.";
     dogHead.src = frame.head;
     dogLegs.src = frame.legs;
-    dogphoto.setAttribute("aria-label", "Your happy study dog");
+    dogphoto.setAttribute("aria-label", `Your happy study dog says: ${dogSpeechBubble.textContent}`);
 
     dogphoto.style.setProperty("--head-width", `${frame.headWidth}px`);
     dogphoto.style.setProperty("--head-left", `${frame.headLeft}px`);
@@ -193,6 +421,23 @@ function setDogFrame(index){
     dogphoto.style.setProperty("--legs-width", `${frame.legsWidth}px`);
     dogphoto.style.setProperty("--legs-left", `${frame.legsLeft}px`);
     dogphoto.style.setProperty("--legs-top", `${frame.legsTop}px`);
+    updateQuizSpeech();
+}
+
+function updateQuizSpeech() {
+    if (scrollcards.classList.contains("scroll-cards")) return;
+    const typingCard = scrollcards.querySelector?.(".typing-practice");
+    let result;
+    if (typingCard) {
+        const selected = typingCard.dataset.typingResult;
+        result = selected ? {correct:selected === "correct"} : null;
+    } else if (scrollcards.classList.contains("quiz-mode")) {
+        result = quizState?.queue[quizState.index] && quizState.results[quizState.index];
+    } else return;
+    dogSpeechBubble.hidden = !result;
+    dogphoto.setAttribute("data-quiz-feedback", result ? (result.correct ? "correct" : "incorrect") : "");
+    dogSpeechBubble.textContent = result ? (result.correct ? "Correct!" : "Not quite...") : "";
+    dogphoto.setAttribute("aria-label", result ? `Your study dog says: ${dogSpeechBubble.textContent}` : "Your study dog");
 }
 
 function setDogMood(dayCount) {
@@ -200,9 +445,13 @@ function setDogMood(dayCount) {
     setDogFrame(currentDogIndex);
     const safeDayCount = Math.max(0, Math.floor(Number(dayCount) || 0));
     const upsetDogIndex = Math.min(safeDayCount, upsetDogHeads.length) - 1;
+    dogphoto.setAttribute("data-speech-side", (upsetDogIndex + 1) % 2 ? "left" : "right");
 
     if (upsetDogIndex >= 0) {
         const upsetDog = upsetDogHeads[upsetDogIndex];
+        const reminder = dogStudyReminders[upsetDogIndex];
+        dogSpeechBubble.textContent = reminder;
+        dogSpeechBubble.hidden = false;
         dogHead.src = upsetDog.src;
         dogphoto.style.setProperty("--head-width", `${upsetDog.headWidth}px`);
         dogphoto.style.setProperty("--head-left", `${upsetDog.headLeft}px`);
@@ -212,10 +461,10 @@ function setDogMood(dayCount) {
         dogphoto.style.setProperty("--head-top-mobile", `${upsetDog.headTop / 5}%`);
         dogphoto.setAttribute(
             "aria-label",
-            `Your dog after ${safeDayCount} ${safeDayCount === 1 ? "day" : "days"} away`
+            `Your dog after ${safeDayCount} ${safeDayCount === 1 ? "day" : "days"} away says: ${reminder}`
         );
     } else {
-        dogphoto.setAttribute("aria-label", "Your happy study dog");
+        dogphoto.setAttribute("aria-label", `Your happy study dog says: ${dogSpeechBubble.textContent}`);
     }
 }
 
@@ -229,6 +478,12 @@ function updateDogMoodPreviewLabel() {
 }
 
 function showMainBoardDog(){
+    if (document.body.classList.contains("auth-locked")) {
+        setDogFrame(0);
+        dogphoto.setAttribute("aria-label", "Your study dog with closed eyes");
+        dogphoto.classList.remove("hidden-dog", "dog-fade");
+        return;
+    }
     setDogMood(inactivityDogMoodActive ? inactivityDogMoodDay : 0);
     dogphoto.classList.remove("hidden-dog");
 }
@@ -249,6 +504,20 @@ dogMoodPreviewButton.addEventListener("click", () => {
 });
 let cards=loadedData.cards;
 let languages=loadedData.languages;
+let sets=loadedData.sets;
+let categoriesBySet = loadedData.settings.categoriesBySet || {};
+let categories = [];
+
+function activateSetCategories(setId) {
+    if (currentSet) categoriesBySet[currentSet] = [...categories];
+    currentSet = setId;
+    categories = window.flashcardCategories.normalize(categoriesBySet[setId] || []);
+    categoryPage = 0;
+    cardCategory.value = "";
+    masterFilter.value = "all";
+    globalThis.practiceCardFilter = "all";
+    renderCategoryControls();
+}
 
 const categoryAliases = {
     object: "noun",
@@ -259,27 +528,57 @@ const categoryAliases = {
 };
 
 function normalizeCategory(category) {
-    const value = String(category || "other").trim().toLowerCase();
+    const value = String(category ?? "other").trim().toLowerCase();
     return categoryAliases[value] || value;
 }
 
-if (!Array.isArray(languages)) {
-    languages = ["Spanish"];
+function categoryList(value) {
+    let values = value;
+    if (typeof value === "string" && value.startsWith("[")) {
+        try { values = JSON.parse(value); } catch { values = value; }
+    }
+    return [...new Set((Array.isArray(values) ? values : [values])
+        .filter(value => typeof value === "string" && value.trim())
+        .map(normalizeCategory))].slice(0, 3);
 }
+
+function categoryValue(value) {
+    const values = categoryList(value);
+    // Keep legacy single-category cards compatible with the existing text column.
+    return values.length > 1 ? JSON.stringify(values) : values[0] || "";
+}
+
+function categoryLabel(value) { return categoryList(value).join(" · "); }
+
+function toggleCategoryValue(value, name) {
+    if (!name) return {value:""};
+    const selected = categoryList(value);
+    const index = selected.indexOf(name);
+    if (index >= 0) selected.splice(index, 1);
+    else if (selected.length === 3) return {error:"Choose up to 3 categories. Deselect one to add another."};
+    else selected.push(name);
+    return {value:categoryValue(selected)};
+}
+
+if (!Array.isArray(languages)) {
+    languages = [];
+}
+if (!Array.isArray(sets)) sets = [];
 
 cards = cards.map(card => {
   return {
     ...card,
     id: card.id || crypto.randomUUID(),
     status: card.status || "new",
-    set: card.set || "Default Set",
-    category: normalizeCategory(card.category),
-    pronunciation: card.pronunciation || ""
+    category: categoryValue(card.category ?? "other"),
+    pronunciation: card.pronunciation || "",
+    sentence: card.sentence || ""
   };
 });
 
+renderCategoryFilters();
 const savedMasterFilter = normalizeCategory(loadedData.settings?.masterFilterValue || "all");
-masterFilter.value = ["all", "noun", "verb", "adjective", "adverb", "other", "mastered"].includes(savedMasterFilter)
+masterFilter.value = ["all", ...categories, "mastered"].includes(savedMasterFilter)
     ? savedMasterFilter
     : "all";
 saveCards(); // save cards with consistent IDs
@@ -288,45 +587,81 @@ masterFilter.classList.add("hidden-Filter");
 ketchupMeterContainer.classList.add("hidden-meter");
 
 function getAppData(){
+    if (currentSet) categoriesBySet[currentSet] = [...categories];
     return {
         languages,
+        sets,
         cards,
         settings: {
             sessionGoal,
+            sessionGoalMode,
+            lastStudiedAt,
             tomatoes,
+            vendingTomatoes,
+            snackChallenges,
             masterFilterValue: masterFilter.value,
             goalCompletionDates,
             showPronunciationField,
+            showSentenceField,
             showCategoryField,
+            categories,
+            categoriesBySet,
             showTablePronunciationColumn,
             showTablePropertyColumn,
+            showTableSentenceRows,
             practiceReverseSides,
             practiceShowPronunciation,
-            practiceShowCategory
+            practiceShowCategory,
+            practiceTypingEnabled,
+            practiceShowTimer,
+            practiceCardFilter:globalThis.practiceCardFilter || "all",
+            spacedRepetitionSchedule
         }
     };
 }
 
 function applyAppData(data){
+    currentSet = null;
+    categoriesBySet = data.settings?.categoriesBySet || {};
+    categories = [];
+    categoryPage = 0;
+    cardCategory.value = "";
     languages = Array.isArray(data.languages) ? data.languages : [];
+    sets = Array.isArray(data.sets) ? data.sets : [];
     cards = Array.isArray(data.cards)
-        ? data.cards.map(card => ({ ...card, category: normalizeCategory(card.category) }))
+        ? data.cards.map(card => ({ ...card, category: categoryValue(card.category ?? "other") }))
         : [];
     sessionGoal = Number(data.settings?.sessionGoal) || 10;
+    sessionGoalMode = data.settings?.sessionGoalMode === "master" ? "master" : "study";
+    sessionMasteredCards.clear();
+    previousMasteredCards = new Set(cards.filter(card => card.status === "mastered").map(card => card.id));
+    lastStudiedAt = Number(data.settings?.lastStudiedAt) || 0;
     tomatoes = Number(data.settings?.tomatoes) || 0;
+    vendingTomatoes = Number(data.settings?.vendingTomatoes) || 0;
+    snackChallenges = SnackChallenges.normalize(data.settings?.snackChallenges);
     goalCompletionDates = Array.isArray(data.settings?.goalCompletionDates)
         ? data.settings.goalCompletionDates
         : [];
     showPronunciationField = data.settings?.showPronunciationField !== false;
+    showSentenceField = data.settings?.showSentenceField !== false;
     showCategoryField = data.settings?.showCategoryField !== false;
     showTablePronunciationColumn = data.settings?.showTablePronunciationColumn !== false;
     showTablePropertyColumn = data.settings?.showTablePropertyColumn !== false;
+    showTableSentenceRows = data.settings?.showTableSentenceRows !== false;
     practiceReverseSides = data.settings?.practiceReverseSides === true;
     practiceShowPronunciation = data.settings?.practiceShowPronunciation === true;
     practiceShowCategory = data.settings?.practiceShowCategory === true;
+    practiceTypingEnabled = data.settings?.practiceTypingEnabled === true;
+    practiceShowTimer = data.settings?.practiceShowTimer !== false;
+    globalThis.practiceCardFilter = data.settings?.practiceCardFilter || "all";
+    globalThis.practiceTimer?.setVisible(practiceShowTimer);
+    spacedRepetitionSchedule = data.settings?.spacedRepetitionSchedule && typeof data.settings.spacedRepetitionSchedule === "object"
+        ? data.settings.spacedRepetitionSchedule
+        : {};
+    renderCategoryControls();
     applyCardFieldSettings();
     const savedMasterFilter = normalizeCategory(data.settings?.masterFilterValue || "all");
-    masterFilter.value = ["all", "noun", "verb", "adjective", "adverb", "other", "mastered"].includes(savedMasterFilter)
+    masterFilter.value = ["all", ...categories, "mastered"].includes(savedMasterFilter)
         ? savedMasterFilter
         : "all";
     currentLanguage = null;
@@ -335,6 +670,346 @@ function applyAppData(data){
     renderSets();
     renderCards(masterFilter.value);
     updateMeter();
+}
+
+function showLimitMessage(text) {
+    const element = document.getElementById("limitMessage");
+    element.textContent = text;
+    element.hidden = !text;
+}
+
+function updateAccountUsage() {
+    const quota = window.accountLimits;
+    const plan = quota.getPlan();
+    const planBadge = document.getElementById("planBadge");
+    planBadge.hidden = !plan.ready;
+    planBadge.textContent = plan.isPro ? "Pro" : "Go Pro";
+    planBadge.title = plan.isPro ? "View subscription" : "View Pro upgrade options";
+    planBadge.classList.toggle("is-pro", Boolean(plan.isPro));
+    document.getElementById("accountUsage").hidden = Boolean(plan.ready && plan.isPro);
+    document.getElementById("languageUsage").textContent = quota.counter("Languages", "languages", languages.length);
+    const selectedLanguage = languages.find(language => language.id === currentLanguage);
+    document.getElementById("setUsage").textContent = selectedLanguage
+        ? quota.counter(`Sets in ${selectedLanguage.name}`, "sets", sets.filter(set => set.languageId === currentLanguage).length)
+        : "Sets: select a language (3 sets per language on Free)";
+    const selectedSet = sets.find(set => set.id === currentSet);
+    const cardUsage = document.getElementById("cardUsage");
+    cardUsage.hidden = !selectedSet;
+    if (selectedSet) cardUsage.textContent = quota.counter(`Cards in ${selectedSet.name}`, "cards", cards.filter(card => card.setId === currentSet).length);
+    updateSetUsageBars();
+}
+
+let optionsPageIndex = 0;
+
+function hasProStudyModes() {
+    const plan = window.accountLimits?.getPlan?.();
+    return Boolean(plan?.ready && plan?.isPro);
+}
+
+function showOptionsPage(index) {
+    const canShowProPage = hasProStudyModes();
+    optionsPageIndex = index === 1 && canShowProPage ? 1 : 0;
+    optionsMenu.classList.toggle("show-pro-page", optionsPageIndex === 1);
+    mainOptionsPage.hidden = optionsPageIndex === 1;
+    proStudyModesPage.hidden = !canShowProPage || optionsPageIndex === 0;
+    optionsMenu.setAttribute(
+        "aria-label",
+        `Options menu page ${optionsPageIndex + 1} of ${canShowProPage ? 2 : 1}`
+    );
+}
+
+function updateProOptionsAccess() {
+    showOptionsPage(hasProStudyModes() ? optionsPageIndex : 0);
+}
+
+updateProOptionsAccess();
+
+function canCreateRecord(kind) {
+    if (creationSaving) return false;
+    const count = kind === "languages" ? languages.length : kind === "sets" ? sets.filter(set => set.languageId === currentLanguage).length
+        : cards.filter(card => card.setId === currentSet).length;
+    const result = window.accountLimits.check(kind, count);
+    showLimitMessage(result.message);
+    if (!result.allowed) document.getElementById("upgradeButton").focus();
+    return result.allowed;
+}
+
+async function persistNewRecord(kind, record) {
+    creationSaving = true;
+    const owner = activeAuthUserId;
+    const app = document.getElementById("start");
+    const wasInert = app.inert;
+    app.inert = true;
+    signOutButton.disabled = true;
+    showLimitMessage("Saving...");
+    try {
+        const snapshot = getAppData();
+        snapshot[kind] = kind === "cards" ? [record, ...snapshot[kind]] : [...snapshot[kind], record];
+        // Only display the new record and clear form fields after the server accepts it.
+        await window.flashcardStorage.save(snapshot);
+        if (owner !== activeAuthUserId) return false;
+        if (kind === "languages") languages.push(record);
+        else if (kind === "sets") sets.push(record);
+        else cards.unshift(record);
+        showLimitMessage("");
+        return true;
+    } catch (error) {
+        if (owner === activeAuthUserId) showLimitMessage(error.message || "Couldn't save. Your input has been kept; please try again.");
+        return false;
+    } finally {
+        creationSaving = false;
+        app.inert = wasInert;
+        signOutButton.disabled = false;
+        updateAccountUsage();
+    }
+}
+
+window.addEventListener("account-plan-changed", () => {
+    updateAccountUsage();
+    showLimitMessage("");
+    updateProOptionsAccess();
+    renderCategoryControls();
+});
+
+let activeAuthUserId = initialAuthenticatedUser?.id || null;
+let cloudConnectionPromise = null;
+
+function setAuthBusy(isBusy) {
+    if (!isBusy) setSignInLoading(false);
+    if (isBusy) authMessage.classList.remove("signed-out-message");
+    forgotPasswordButton.disabled = isBusy;
+    signInButton.disabled = isBusy;
+    signUpButton.disabled = isBusy;
+    authEmail.disabled = isBusy;
+    authPassword.disabled = isBusy;
+}
+
+function setSignInLoading(isLoading) {
+    authLoading.hidden = !isLoading;
+    if (isLoading) {
+        authScreen.classList.add("is-signing-in");
+        authMessage.textContent = "";
+    } else {
+        authScreen.classList.remove("is-signing-in");
+    }
+}
+
+function showSignedInApp(user) {
+    if (passwordRecovery) {
+        showPasswordRecovery(user);
+        return;
+    }
+    activeAuthUserId = user.id;
+    document.body.classList.remove("auth-locked");
+    authScreen.hidden = true;
+    signOutButton.hidden = false;
+    signOutButton.title = user.email ? `Signed in as ${user.email}` : "Signed in";
+    authMessage.textContent = "";
+    setAuthBusy(false);
+    // Older accounts can use their recorded goal dates until their next study.
+    const latestStudy = lastStudiedAt || Math.max(0, ...goalCompletionDates.map(date =>
+        Date.parse(`${date}T00:00:00`) || 0));
+    inactivityDogMoodDay = latestStudy > 0
+        ? Math.max(0, Math.floor((Date.now() - latestStudy) / MILLISECONDS_PER_DAY)) : 0;
+    inactivityDogMoodActive = inactivityDogMoodDay > 0;
+    previewDogDay = Math.min(inactivityDogMoodDay, upsetDogHeads.length);
+    showMainBoardDog();
+    updateDogMoodPreviewLabel();
+}
+
+function showSignedOutApp(message = "") {
+    activeAuthUserId = null;
+    document.body.classList.add("auth-locked");
+    authScreen.hidden = false;
+    signOutButton.hidden = true;
+    authMessage.textContent = message;
+    authMessage.classList.remove("signed-out-message");
+    if (message === "Signed out.") authMessage.classList.add("signed-out-message");
+    authPassword.value = "";
+    document.body.classList.remove("alt-bg");
+    mainBoard.classList.remove("hide-board");
+    options.classList.add("hidden");
+    userInputscreen.classList.add("hidden2");
+    langscreen.classList.add("mainscreenlang");
+    setsScreen.classList.add("hiddensetsScreen");
+    scrollcards.classList.add("scroll-cards");
+    ketchupMeterContainer.classList.add("hidden-meter");
+    masterFilter.classList.add("hidden-Filter");
+    startButton.hidden = false;
+    showMainBoardDog();
+    setAuthBusy(false);
+}
+
+function showPasswordRecovery(user) {
+    showSignedOutApp("Enter your new password to finish resetting your account.");
+    document.getElementById("authTitle").textContent = "Reset your password";
+    authEmail.value = user?.email || authEmail.value;
+    authEmail.readOnly = true;
+    authPassword.autocomplete = "new-password";
+    authPassword.placeholder = "new password";
+    signInButton.textContent = "Save password";
+    signUpButton.hidden = true;
+    forgotPasswordButton.hidden = true;
+}
+
+forgotPasswordButton.addEventListener("click", async () => {
+    if (!authEmail.reportValidity()) return;
+    setAuthBusy(true);
+    authMessage.textContent = "Sending a reset link...";
+    try {
+        const redirect = new URL(window.location.pathname, window.location.origin);
+        redirect.searchParams.set("reset-password", "1");
+        const { error } = await window.supabaseClient.auth.resetPasswordForEmail(authEmail.value.trim(), {
+            redirectTo: redirect.href
+        });
+        if (error) throw error;
+        authMessage.textContent = "Check your email for a password reset link.";
+    } catch (error) {
+        authMessage.textContent = error.message || "The reset link could not be sent. Please try again.";
+    } finally {
+        setAuthBusy(false);
+    }
+});
+
+async function connectAuthenticatedUser(user) {
+    if (!user) return;
+    if (activeAuthUserId === user.id && window.flashcardStorage.mode === "supabase") {
+        // Refocusing a tab can confirm the same session again. Keep the current
+        // screen and hidden dog instead of replaying the sign-in display.
+        return;
+    }
+    if (cloudConnectionPromise) return cloudConnectionPromise;
+
+    cloudConnectionPromise = (async () => {
+        setAuthBusy(true);
+        if (!passwordRecovery) setSignInLoading(true);
+        const cloudData = await window.flashcardStorage.useSupabase(user, getAppData());
+        applyAppData(cloudData);
+        showSignedInApp(user);
+    })();
+
+    try {
+        await cloudConnectionPromise;
+    } finally {
+        cloudConnectionPromise = null;
+    }
+}
+
+async function handleSignedOut(message = "Signed out.") {
+    const emptyData = await window.flashcardStorage.useSignedOut();
+    applyAppData(emptyData);
+    showSignedOutApp(message);
+}
+
+authForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (passwordRecovery) {
+        setAuthBusy(true);
+        try {
+            const { data, error } = await window.supabaseClient.auth.updateUser({ password: authPassword.value });
+            if (error) throw error;
+            passwordRecovery = false;
+            window.history.replaceState({}, "", window.location.pathname);
+            document.getElementById("authTitle").textContent = "Welcome back";
+            authEmail.readOnly = false;
+            authPassword.autocomplete = "current-password";
+            authPassword.placeholder = "password";
+            authPassword.value = "";
+            signInButton.textContent = "Sign in";
+            signUpButton.hidden = false;
+            forgotPasswordButton.hidden = false;
+            await connectAuthenticatedUser(data.user);
+        } catch (error) {
+            authMessage.textContent = error.message || "Your password could not be updated.";
+        } finally {
+            setAuthBusy(false);
+        }
+        return;
+    }
+    setAuthBusy(true);
+    setSignInLoading(true);
+
+    try {
+        const { data, error } = await window.supabaseClient.auth.signInWithPassword({
+            email: authEmail.value.trim(),
+            password: authPassword.value
+        });
+        if (error) throw error;
+        await connectAuthenticatedUser(data.user);
+    } catch (error) {
+        console.error("Sign in failed.", error);
+        showSignedOutApp(error.message || "Sign in failed. Please try again.");
+    }
+});
+
+signUpButton.addEventListener("click", async () => {
+    if (!authForm.reportValidity()) return;
+    setAuthBusy(true);
+    authMessage.textContent = "Creating your account...";
+
+    try {
+        const { data, error } = await window.supabaseClient.auth.signUp({
+            email: authEmail.value.trim(),
+            password: authPassword.value,
+            options: { emailRedirectTo: window.location.origin }
+        });
+        if (error) throw error;
+
+        if (data.session && data.user) {
+            await connectAuthenticatedUser(data.user);
+        } else {
+            showSignedOutApp("Check your email, then use the confirmation link to finish signing up.");
+        }
+    } catch (error) {
+        console.error("Account creation failed.", error);
+        showSignedOutApp(error.message || "The account could not be created.");
+    }
+});
+
+signOutButton.addEventListener("click", async () => {
+    signOutButton.disabled = true;
+    try {
+        await window.flashcardStorage.saveQueue.catch(() => {});
+        const { error } = await window.supabaseClient.auth.signOut({ scope: "local" });
+        if (error) throw error;
+        await handleSignedOut();
+    } catch (error) {
+        console.error("Sign out failed.", error);
+        alert(error.message || "Sign out failed. Please try again.");
+    } finally {
+        signOutButton.disabled = false;
+    }
+});
+
+window.supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+        passwordRecovery = true;
+        showPasswordRecovery(session?.user);
+    } else if (event === "SIGNED_IN" && session?.user) {
+        window.setTimeout(() => {
+            connectAuthenticatedUser(session.user).catch(error => {
+                console.error("Cloud storage connection failed.", error);
+                showSignedOutApp(error.message || "Your cloud data could not be loaded.");
+            });
+        }, 0);
+    } else if (event === "SIGNED_OUT" && activeAuthUserId) {
+        window.setTimeout(() => {
+            handleSignedOut().catch(error => console.error("Sign-out cleanup failed.", error));
+        }, 0);
+    }
+});
+
+if (initialAuthenticatedUser && !initialAuthError) {
+    showSignedInApp(initialAuthenticatedUser);
+} else {
+    const expiredRecovery = passwordRecovery && !initialAuthenticatedUser;
+    if (expiredRecovery) {
+        passwordRecovery = false;
+        window.history.replaceState({}, "", window.location.pathname);
+    }
+    showSignedOutApp(initialAuthError
+        ? "Supabase could not be reached. Check your connection and refresh."
+        : expiredRecovery ? "This reset link has expired. Use Forgot password to request another." : "");
 }
 
 startButton.addEventListener("click", async ()=> {
@@ -358,6 +1033,8 @@ ketchupMeterContainer.classList.add("hidden-meter");
 })
 
 createcard.addEventListener("click",()=> {
+applyCardFieldSettings();
+closeCardSettings();
 options.classList.add("hidden");
 userInputscreen.classList.remove("hidden2");
 backbtn2.classList.remove("back-button2");
@@ -366,6 +1043,7 @@ backbtn1.classList.add("back-button1");
 })
 
 backbtn0.addEventListener("click",()=>{
+    setDeleteSelectionMode(null);
     langscreen.classList.add("mainscreenlang");
     startButton.hidden=false;
     dogMoodPreviewButton.hidden=false;
@@ -379,12 +1057,17 @@ backbtn0.addEventListener("click",()=>{
 
 //from setscreen back to langscreen
 backbtn5.addEventListener("click",()=>{
+    setDeleteSelectionMode(null);
     langscreen.classList.remove("mainscreenlang");
     setsScreen.classList.add("hiddensetsScreen");
 })
 
 
 backbtn1.addEventListener("click",()=>{
+    if (optionsPageIndex === 1) {
+        showOptionsPage(0);
+        return;
+    }
     options.classList.add("hidden");
     setsScreen.classList.remove("hiddensetsScreen");
     renderSets();
@@ -400,8 +1083,18 @@ backbtn2.addEventListener("click",()=>{
 })
 
 backbtn4.addEventListener("click",()=>{
+    const returningFromQuiz = scrollcards.classList.contains("quiz-mode");
+    hideMasteredAnimation();
     hideGoalAchievement();
+    if (scrollcards.classList.contains("spaced-repetition-mode") && scrollcards.querySelector(".spaced-panel")) {
+        spacedMasteryPending = null;
+        spacedRepetitionQueue = [];
+        spacedRepetitionSessionTotal = 0;
+        renderSpacedProgress();
+        return;
+    }
     options.classList.remove("hidden");
+    if (returningFromQuiz) showOptionsPage(1);
     mainBoard.classList.remove("hide-board");
     backbtn4.classList.add("back-button4");
     backbtn1.classList.remove("back-button1");
@@ -427,13 +1120,19 @@ backbtn3.addEventListener("click",()=>{
 })
 
 collection.addEventListener("click",()=>{
+    collectionView = "grid";
+    masterFilter.value = "all";
+    searchBar.value = "";
+    gridViewBtn.classList.add("active-view");
+    tableViewBtn.classList.remove("active-view");
+    calendarViewBtn.classList.remove("active-view");
     options.classList.add("hidden");
     notesContainer.classList.remove("card-grid-hidden"); 
     dogphoto.classList.add("hidden-dog");
     document.body.classList.add("alt-bg");
     backbtn3.classList.remove("back-button3");
     masterFilter.classList.remove("hidden-Filter");
-    renderCards(masterFilter.value);
+    renderCards("all");
     searchBar.style.display="block";
     collectionViewToggle.hidden = false;
     mainBoard.classList.add("hide-board");
@@ -458,16 +1157,40 @@ tableViewBtn.addEventListener("click", () => {
 
 calendarViewBtn.addEventListener("click", () => {
     collectionView = "calendar";
-    collectionCalendarMonth = null;
+    collectionCalendarShowingMonths = true;
+    collectionCalendarMonth = new Date().getMonth();
+    collectionCalendarYear = new Date().getFullYear();
     calendarViewBtn.classList.add("active-view");
     gridViewBtn.classList.remove("active-view");
     tableViewBtn.classList.remove("active-view");
     renderCards(masterFilter.value);
 });
 
+function initializeCollectionTomatoViews() {
+    // The leftmost tomato extends 50px beyond the centered 900px scene;
+    // the lowest tomato extends slightly below its 554px background.
+    const vineFits = window.matchMedia("(min-width: 1000px) and (min-height: 564px)");
+    const viewButtons = { grid:gridViewBtn, table:tableViewBtn, calendar:calendarViewBtn };
+    const tomatoes = document.querySelectorAll(".collection-tomato-vine button[data-collection-view]");
+    const updateAvailability = () => {
+        tomatoes.forEach(tomato => { tomato.disabled = !vineFits.matches; });
+    };
+    tomatoes.forEach(tomato => {
+        tomato.addEventListener("click", () => {
+            if (vineFits.matches && document.body.classList.contains("alt-bg")) {
+                viewButtons[tomato.dataset.collectionView].click();
+            }
+        });
+    });
+    vineFits.addEventListener("change", updateAvailability);
+    updateAvailability();
+}
+initializeCollectionTomatoViews();
+
 let historyIndex=-1;
 let studyQueue=[];
-let cardTransitionRunning=false;
+let practiceHistory=[];
+let practiceHistoryIndex=-1;
 
 function shuffle(array) {
     return array
@@ -476,79 +1199,1136 @@ function shuffle(array) {
         .map(({ value }) => value);
 }
 
-startpractice.addEventListener("click",()=>{
+function openStudyArea(showMeter = false, modeClass = "") {
     if (!currentLanguage) return;
+    hideMasteredAnimation();
     dailyGoalReached = false;
     hideGoalAchievement();
-    console.log("Practice clicked");
-    console.log("currentSet:", currentSet);
-    console.log("currentLanguage:", currentLanguage);
-    console.log("cards:", cards);
-    console.log("filtered:", cards.filter(c => c.language === currentLanguage));
     options.classList.add("hidden");
     mainBoard.classList.remove("hide-board");
     dogphoto.classList.remove("hidden-dog");
-    scrollcards.classList.remove("scroll-cards"); 
+    scrollcards.classList.remove("scroll-cards", "quiz-mode", "spaced-repetition-mode");
+    if (modeClass) scrollcards.classList.add(modeClass);
     backbtn4.classList.remove("back-button4");
-    ketchupMeterContainer.classList.remove("hidden-meter");
+    ketchupMeterContainer.classList.toggle("hidden-meter", !showMeter);
     currentDogIndex=0;
     setDogMood(inactivityDogMoodActive ? inactivityDogMoodDay : 0);
-    const languagecards = cards.filter(c => c.language === currentLanguage);
-    const reviewCards = languagecards.filter(c => c.status === "mastered");
-    const newCards = languagecards.filter(c => c.status === "new" || !c.status);
+}
+
+function cardsInCurrentSet() {
+    return cards.filter(card =>
+        card.languageId === currentLanguage &&
+        card.setId === currentSet &&
+        !card.hidden
+    );
+}
+
+function matchesPracticeFilter(card) {
+    if (!card || card.hidden) return false;
+    const filter = globalThis.practiceCardFilter || "unmastered";
+    if (filter === "all") return true;
+    if (filter === "mastered") return card.status === "mastered";
+    if (filter === "unmastered") return card.status !== "mastered";
+    return categoryList(card.category ?? "other").includes(filter);
+}
+
+function studyCardsInCurrentSet() {
+    return cardsInCurrentSet().filter(matchesPracticeFilter);
+}
+
+function showNoStudyCards() {
+    if (!cardsInCurrentSet().length) showNoCardsCreated();
+    else if (studyCardsInCurrentSet().length) scrollcards.innerHTML = '<p class="no-study-cards">Session complete!</p>';
+    else if ((globalThis.practiceCardFilter || "unmastered") === "unmastered") scrollcards.innerHTML = '<p class="no-study-cards">All words mastered! Unmaster a word in your collection to study it again.</p>';
+    else scrollcards.innerHTML = '<p class="no-study-cards">No cards match this session filter. Go back to choose another category.</p>';
+}
+
+function recordStudyAnswer() {
+    if (sessionGoalMode === "study") sessionProgress += 1;
+    tomatoes += 1;
+    lastStudiedAt = Date.now();
+    globalThis.SnackChallenges?.recordReview(snackChallenges, getLocalDateKey(new Date()));
+    inactivityDogMoodDay = 0;
+    inactivityDogMoodActive = false;
+    saveSession();
+}
+
+function showNoCardsCreated() {
+    scrollcards.innerHTML = '<p class="no-study-cards no-created-cards">No cards created yet.</p>';
+}
+
+function startPracticeSession(){
+    if (!currentLanguage) return;
+    openStudyArea(true);
 
 studyQueue = shuffle(
-    cards
-        .filter(c =>
-            c.language === currentLanguage &&
-            c.set === currentSet && 
-            !c.hidden &&
-            c.status !== "mastered"
-        )
+    studyCardsInCurrentSet()
         .map(c => c.id)
 );
 
 if (studyQueue.length === 0) {
-    scrollcards.innerHTML = "<p class=\"no-study-cards\">no cards to study...</p>";
+    showNoStudyCards();
     resetMeter();
-    ketchupMeterContainer.classList.add("hidden-meter");
     return;
 }
 
 historyIndex = 0;
-sessionProgress = 0;
+practiceHistory = [studyQueue[historyIndex]];
+practiceHistoryIndex = 0;
+countCurrentPracticeReveal = true;
+resetMeter();
 renderstudyCards(studyQueue[historyIndex]);
+}
+
+let quizState = null;
+let quizMasteryPending = null;
+
+function fitQuizAnswerText() {
+    const context = document.createElement("canvas").getContext("2d");
+    for (const button of scrollcards.querySelectorAll("[data-quiz-answer]")) {
+        button.style.removeProperty("font-size");
+        const style = getComputedStyle(button);
+        const availableWidth = button.clientWidth
+            - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        if (availableWidth <= 0) continue;
+        const normalSize = parseFloat(style.fontSize);
+        const measure = size => {
+            context.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
+            return context.measureText(button.textContent).width;
+        };
+        if (measure(normalSize) <= availableWidth) continue;
+        let lower = 0;
+        let upper = normalSize;
+        for (let step = 0; step < 12; step++) {
+            const size = (lower + upper) / 2;
+            if (measure(size) <= availableWidth) lower = size;
+            else upper = size;
+        }
+        button.style.fontSize = `${lower}px`;
+    }
+}
+
+let quizAnswerFitFrame = null;
+function scheduleQuizAnswerFit() {
+    if (quizAnswerFitFrame !== null) cancelAnimationFrame(quizAnswerFitFrame);
+    quizAnswerFitFrame = requestAnimationFrame(() => {
+        quizAnswerFitFrame = null;
+        fitQuizAnswerText();
+        fitQuizWord();
+    });
+}
+new ResizeObserver(scheduleQuizAnswerFit).observe(scrollcards);
+new MutationObserver(scheduleQuizAnswerFit).observe(scrollcards, {
+    childList:true, subtree:true, characterData:true
+});
+document.fonts?.ready.then(scheduleQuizAnswerFit);
+
+function renderQuizQuestion() {
+    updateQuizSpeech();
+    const card = quizState?.queue[quizState.index];
+    if (!card) {
+        scrollcards.innerHTML = "";
+        const panel = document.createElement("div");
+        panel.className = "study-mode-panel quiz-panel quiz-results-panel";
+        const title = document.createElement("h2");
+        title.className = "quiz-complete-title";
+        title.textContent = "Quiz complete!";
+        const score = document.createElement("p");
+        score.className = "quiz-summary-score";
+        score.textContent = `${quizState?.score || 0} / ${quizState?.queue.length || 0} correct`;
+        const summary = document.createElement("div");
+        summary.className = "quiz-summary";
+        summary.setAttribute("aria-label", "Quiz answer summary");
+        const table = document.createElement("table");
+        const tableHead = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+        ["Prompt", "Your answer", "Correct answer"].forEach(label => {
+            const heading = document.createElement("th");
+            heading.scope = "col";
+            heading.textContent = label;
+            headerRow.appendChild(heading);
+        });
+        tableHead.appendChild(headerRow);
+        const tableBody = document.createElement("tbody");
+        (quizState?.results || []).forEach(result => {
+            const row = document.createElement("tr");
+            row.className = result.correct ? "quiz-summary-correct" : "quiz-summary-wrong";
+            [result.word, result.selectedDefinition, result.correctDefinition].forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+            tableBody.appendChild(row);
+        });
+        table.append(tableHead, tableBody);
+        summary.appendChild(table);
+        const restart = document.createElement("button");
+        restart.type = "button";
+        restart.dataset.quizRestart = "";
+        restart.textContent = "Try again";
+        panel.append(title, score, summary, restart);
+        scrollcards.appendChild(panel);
+        scrollcards.insertAdjacentHTML?.("beforeend", practiceSettingsMarkup(true));
+        return;
+    }
+
+    const previousAnswer = quizState.results[quizState.index];
+    const reversed = previousAnswer ? previousAnswer.reversed === true : practiceReverseSides;
+    const prompt = reversed ? card.definition : card.word;
+    const correctAnswer = reversed ? card.word : card.definition;
+    quizState.choiceDirections ||= [];
+    if (!previousAnswer && quizState.choiceDirections[quizState.index] !== reversed) {
+        delete quizState.choices[quizState.index];
+    }
+    quizState.choiceDirections[quizState.index] = reversed;
+    const answerPool = [...new Set(studyCardsInCurrentSet().map(item => reversed ? item.word : item.definition).filter(Boolean))];
+    const alternatives = shuffle(answerPool.filter(answer => answer !== correctAnswer)).slice(0, 3);
+    const answers = quizState.choices[quizState.index] ||
+        (quizState.choices[quizState.index] = shuffle([correctAnswer, ...alternatives]));
+    scrollcards.innerHTML = "";
+    const panel = document.createElement("div");
+    panel.className = "study-mode-panel quiz-panel";
+    const mastery = document.createElement("button");
+    mastery.type = "button";
+    mastery.className = "quiz-master-btn";
+    mastery.dataset.quizMaster = "";
+    mastery.setAttribute("aria-label", `Mark ${card.word} as mastered`);
+    mastery.setAttribute("aria-pressed", "false");
+    mastery.title = "Mark as mastered";
+    const masteryStar = document.createElement("img");
+    masteryStar.src = "pinkstar.png";
+    masteryStar.alt = "";
+    mastery.appendChild(masteryStar);
+    panel.appendChild(mastery);
+    const progress = document.createElement("span");
+    progress.className = "study-mode-progress";
+    progress.textContent = `${quizState.index + 1} / ${quizState.queue.length}`;
+    const question = document.createElement("h2");
+    question.textContent = prompt;
+    const questionSlot = document.createElement("div");
+    questionSlot.className = "quiz-question-slot";
+    questionSlot.appendChild(question);
+    const details = document.createElement("div");
+    details.className = "quiz-card-details";
+    if (!reversed && practiceShowPronunciation && String(card.pronunciation || "").trim()) {
+        const pronunciation = document.createElement("span");
+        pronunciation.className = "quiz-card-pronunciation";
+        pronunciation.textContent = card.pronunciation;
+        pronunciation.title = card.pronunciation;
+        details.appendChild(pronunciation);
+    }
+    if (practiceShowCategory && String(card.category || "").trim()) {
+        const category = document.createElement("span");
+        category.className = "practice-card-category";
+        category.textContent = categoryLabel(card.category);
+        category.title = category.textContent;
+        category.dataset.category = ["noun", "verb", "adjective", "adverb", "other"].includes(category.textContent)
+            ? category.textContent : "other";
+        details.appendChild(category);
+    }
+    if (details.children.length) {
+        questionSlot.classList.add("has-quiz-details");
+        questionSlot.appendChild(details);
+    }
+    const choices = document.createElement("div");
+    choices.className = "quiz-choices";
+    answers.forEach(answer => {
+        const choice = document.createElement("button");
+        choice.type = "button";
+        choice.dataset.quizAnswer = "";
+        choice.dataset.correct = String(answer === correctAnswer);
+        choice.textContent = answer;
+        if (previousAnswer) {
+            choice.disabled = true;
+            if (answer === correctAnswer) choice.classList.add("correct-answer");
+            if (answer === previousAnswer.selectedDefinition && !previousAnswer.correct) choice.classList.add("wrong-answer");
+        }
+        choices.appendChild(choice);
+    });
+    const answerSpacing = document.createElement("p");
+    answerSpacing.className = "quiz-answer-spacing";
+    answerSpacing.setAttribute("aria-hidden", "true");
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "quiz-nav-btn quiz-back-btn";
+    back.dataset.quizBack = "";
+    back.setAttribute("aria-label", "Previous question");
+    back.innerHTML = '<img src="spoon.png" alt="">';
+    back.disabled = quizState.index === 0;
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "quiz-nav-btn quiz-next-btn";
+    next.dataset.quizNext = "";
+    next.setAttribute("aria-label", quizState.index + 1 === quizState.queue.length ? "View results" : "Next question");
+    next.innerHTML = '<img src="fork.png" alt="">';
+    next.disabled = !previousAnswer;
+    const answeredCount = quizState.results.filter(Boolean).length;
+    const progressBar = document.createElement("div");
+    progressBar.className = "quiz-progress";
+    const progressTrack = document.createElement("span");
+    progressTrack.className = "quiz-progress-track";
+    progressTrack.setAttribute("role", "progressbar");
+    progressTrack.setAttribute("aria-label", "Quiz questions answered");
+    progressTrack.setAttribute("aria-valuemin", "0");
+    progressTrack.setAttribute("aria-valuemax", String(quizState.queue.length));
+    progressTrack.setAttribute("aria-valuenow", String(answeredCount));
+    const progressFill = document.createElement("span");
+    progressFill.className = "quiz-progress-fill";
+    progressFill.style.width = `${answeredCount / quizState.queue.length * 100}%`;
+    const labelEdge = `calc(${answeredCount / quizState.queue.length * 100}% + ${2.5 - answeredCount / quizState.queue.length * 5}px)`;
+    progress.style.backgroundImage = `linear-gradient(to right, #F7E4AA ${labelEdge}, #DB6B5C ${labelEdge})`;
+    progressTrack.appendChild(progressFill);
+    const progressTomato = document.createElement("img");
+    progressTomato.className = "quiz-progress-tomato";
+    progressTomato.src = "tomato.PNG";
+    progressTomato.alt = "";
+    progressTomato.style.left = `clamp(12px, ${answeredCount / quizState.queue.length * 100}%, calc(100% - 12px))`;
+    progressBar.append(progress, progressTrack, progressTomato);
+    panel.append(questionSlot, choices, answerSpacing, back, next, progressBar);
+    scrollcards.appendChild(panel);
+    if (!previousAnswer) choices.firstElementChild?.focus({ preventScroll:true });
+    scrollcards.insertAdjacentHTML?.("beforeend", practiceSettingsMarkup(true));
+}
+
+function startQuizSession() {
+    if (!currentLanguage) return;
+    quizMasteryPending = null;
+    openStudyArea(false, "quiz-mode");
+    const quizCards = shuffle(studyCardsInCurrentSet());
+    quizState = { queue:quizCards, index:0, score:0, results:[], choices:[] };
+    if (!quizCards.length) {
+        showNoStudyCards();
+        return;
+    }
+    renderQuizQuestion();
+}
+
+let spacedRepetitionQueue = [];
+let spacedRepetitionSessionTotal = 0;
+let spacedMasteryPending = null;
+
+function renderSpacedRepetitionCard(revealed = false) {
+    const card = spacedRepetitionQueue[0];
+    scrollcards.innerHTML = "";
+    if (!card) {
+        renderSpacedProgress();
+        return;
+    }
+
+    const panel = document.createElement("div");
+    panel.className = "study-mode-panel spaced-panel";
+    const progress = createSpacedSessionProgress();
+    const word = document.createElement("h2");
+    word.textContent = practiceReverseSides ? card.definition : card.word;
+    const definition = document.createElement("p");
+    definition.className = "spaced-answer";
+    definition.textContent = practiceReverseSides ? card.word : card.definition;
+    definition.hidden = !revealed;
+    const reveal = document.createElement("button");
+    reveal.type = "button";
+    reveal.dataset.spacedReveal = "";
+    reveal.className = "spaced-reveal-btn";
+    reveal.setAttribute("aria-label", practiceReverseSides ? "Reveal word" : "Reveal definition");
+    reveal.hidden = revealed;
+    const revealImage = document.createElement("img");
+    revealImage.src = "revealbone.png";
+    revealImage.alt = "";
+    revealImage.addEventListener("load", fitSpacedRepetitionCard);
+    const revealBone = document.createElement("span");
+    revealBone.className = "reveal-bone";
+    const revealLabel = document.createElement("span");
+    revealLabel.className = "reveal-bone-label";
+    revealLabel.textContent = "Reveal";
+    revealLabel.setAttribute("aria-hidden", "true");
+    revealBone.append(revealImage, revealLabel);
+    reveal.appendChild(revealBone);
+    const ratings = document.createElement("div");
+    ratings.className = "spaced-ratings";
+    ratings.hidden = !revealed;
+    [["again", "Again"], ["hard", "Hard"], ["good", "Good"], ["easy", "Easy"]].forEach(([rating, label]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.spacedRating = rating;
+        button.textContent = label;
+        ratings.appendChild(button);
+    });
+    panel.append(progress, word, definition, reveal, ratings);
+    const details = document.createElement("div");
+    details.className = "practice-card-details";
+    if (practiceShowPronunciation && String(card.pronunciation || "").trim()) {
+        const pronunciation = document.createElement("span");
+        pronunciation.className = "practice-card-pronunciation";
+        pronunciation.textContent = card.pronunciation;
+        details.appendChild(pronunciation);
+    }
+    if (practiceShowCategory && String(card.category || "").trim()) {
+        const category = document.createElement("span");
+        category.className = "practice-card-category";
+        category.textContent = categoryLabel(card.category);
+        category.dataset.category = ["noun", "verb", "adjective", "adverb", "other"].includes(category.textContent)
+            ? category.textContent : "other";
+        details.appendChild(category);
+    }
+    if (details.children.length) {
+        details.dataset.detailCount = details.children.length;
+        panel.classList.add("has-practice-details");
+        panel.classList.toggle("has-two-practice-details", details.children.length === 2);
+        panel.appendChild(details);
+    }
+    addTypingPractice(panel, card, revealed);
+    scrollcards.appendChild(panel);
+    scrollcards.insertAdjacentHTML("beforeend", practiceSettingsMarkup());
+    const mastery = document.createElement("button");
+    mastery.type = "button";
+    mastery.className = `mastered-btn spaced-master-btn${card.status === "mastered" ? " active-mastered" : ""}`;
+    mastery.dataset.spacedMaster = "";
+    mastery.dataset.cardId = card.id;
+    mastery.setAttribute("aria-label", card.status === "mastered" ? "Mark as not mastered" : "Mark as mastered");
+    mastery.setAttribute("aria-pressed", String(card.status === "mastered"));
+    const masteryStar = document.createElement("img");
+    masteryStar.src = card.status === "mastered" ? "goldstar.png" : "pinkstar.png";
+    masteryStar.className = "master-scrollcardstar-img";
+    masteryStar.alt = "";
+    mastery.appendChild(masteryStar);
+    scrollcards.appendChild(mastery);
+    requestAnimationFrame(fitSpacedRepetitionCard);
+    document.fonts?.ready.then(fitSpacedRepetitionCard);
+    updateQuizSpeech();
+}
+
+function createSpacedSessionProgress() {
+    const progress = document.createElement("div");
+    const total = spacedRepetitionSessionTotal;
+    const reviewed = Math.max(0, Math.min(total, total - spacedRepetitionQueue.length));
+    const percent = total ? reviewed / total * 100 : 0;
+    progress.className = "quiz-progress spaced-progress";
+    const label = document.createElement("span");
+    label.className = "study-mode-progress";
+    label.textContent = `${spacedRepetitionQueue.length} due`;
+    const labelEdge = `calc(${percent}% + ${2.5 - percent / 100 * 5}px)`;
+    label.style.backgroundImage = `linear-gradient(to right, #F7E4AA ${labelEdge}, #DB6B5C ${labelEdge})`;
+    const track = document.createElement("span");
+    track.className = "quiz-progress-track";
+    track.setAttribute("role", "progressbar");
+    track.setAttribute("aria-label", "Spaced repetition session progress");
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", String(Math.max(1, total)));
+    track.setAttribute("aria-valuenow", String(reviewed));
+    track.setAttribute("aria-valuetext", `${spacedRepetitionQueue.length} cards due`);
+    const fill = document.createElement("span");
+    fill.className = "quiz-progress-fill";
+    fill.style.width = `${percent}%`;
+    track.appendChild(fill);
+    const tomato = document.createElement("img");
+    tomato.className = "quiz-progress-tomato";
+    tomato.src = "tomato.PNG";
+    tomato.alt = "";
+    tomato.style.left = `clamp(12px, ${percent}%, calc(100% - 12px))`;
+    progress.append(label, track, tomato);
+    return progress;
+}
+
+function toggleSpacedMastery(button) {
+    const card = spacedRepetitionQueue[0];
+    if (!card || card.id !== button.dataset.cardId || achievementPlaying) return;
+
+    if (card.status === "mastered") {
+        if (spacedMasteryPending?.cardId !== card.id) return;
+        const pending = spacedMasteryPending;
+        spacedMasteryPending = null;
+        hideMasteredAnimation();
+        card.status = pending.previousStatus;
+        saveCards();
+        renderCards(masterFilter.value);
+        renderSpacedRepetitionCard(pending.revealed);
+        scrollcards.querySelector("[data-spaced-master]")?.focus();
+        return;
+    }
+    if (masteryPlaying) return;
+
+    const pending = {
+        cardId:card.id,
+        previousStatus:card.status,
+        revealed:!scrollcards.querySelector(".spaced-answer").hidden
+    };
+    spacedMasteryPending = pending;
+    card.status = "mastered";
+    button.querySelector("img").src = "goldstar.png";
+    button.classList.add("active-mastered");
+    button.setAttribute("aria-label", "Mark as not mastered");
+    button.setAttribute("aria-pressed", "true");
+    saveCards();
+    renderCards(masterFilter.value);
+    playMasteredAnimation(() => {
+        if (spacedMasteryPending !== pending) return;
+        spacedMasteryPending = null;
+        if (spacedRepetitionQueue[0]?.id !== card.id || card.status !== "mastered") return;
+        spacedRepetitionQueue.shift();
+        renderSpacedRepetitionCard();
+    });
+}
+
+function startSpacedRepetitionSession() {
+    if (!currentLanguage) return;
+    openStudyArea(false, "spaced-repetition-mode");
+    renderSpacedProgress();
+}
+
+function beginSpacedReview(newOnly = false) {
+    spacedMasteryPending = null;
+    const now = Date.now();
+    spacedRepetitionQueue = studyCardsInCurrentSet()
+        .filter(card => {
+            const dueAt = Number(spacedRepetitionSchedule[card.id]?.dueAt);
+            const isNew = !Number.isFinite(dueAt) || dueAt <= 0;
+            return newOnly ? isNew : isNew || dueAt <= now;
+        })
+        .sort((a, b) => (Number(spacedRepetitionSchedule[a.id]?.dueAt) || 0) - (Number(spacedRepetitionSchedule[b.id]?.dueAt) || 0));
+    spacedRepetitionSessionTotal = spacedRepetitionQueue.length;
+    renderSpacedRepetitionCard();
+}
+
+function restartFilteredPractice() {
+    if (scrollcards.classList.contains("quiz-mode")) startQuizSession();
+    else if (scrollcards.classList.contains("spaced-repetition-mode")) startSpacedRepetitionSession();
+    else startPracticeSession();
+}
+
+function beginPracticeMode(mode) {
+    if (!currentLanguage) return;
+    if (!["scrollcards", "quiz", "spaced-repetition"].includes(mode)) return;
+    if (mode !== "scrollcards" && !hasProStudyModes()) {
+        showOptionsPage(0);
+        return;
+    }
+    globalThis.practiceTimer?.prepare({visible:practiceShowTimer});
+    globalThis.practiceCardFilter ||= "all";
+    dailyGoalReached = false;
+    resetMeter();
+    saveSession();
+    if (mode === "scrollcards") startPracticeSession();
+    else if (mode === "quiz") startQuizSession();
+    else startSpacedRepetitionSession();
+    globalThis.practiceTimer?.start();
+}
+
+startpractice.addEventListener("click", () => {
+    if (hasProStudyModes()) showOptionsPage(1);
+    else beginPracticeMode("scrollcards");
+});
+
+document.querySelectorAll(".pro-study-mode").forEach(button => {
+    button.addEventListener("click", () => beginPracticeMode(button.dataset.studyMode));
+});
+
+scrollcards.addEventListener("click", event => {
+    const spacedMaster = event.target.closest("[data-spaced-master]");
+    if (spacedMaster) {
+        toggleSpacedMastery(spacedMaster);
+        return;
+    }
+    if (masteryPlaying && event.target.closest(".spaced-panel")) return;
+    const quizMaster = event.target.closest("[data-quiz-master]");
+    if (quizMaster) {
+        const card = quizState?.queue[quizState.index];
+        if (!card) return;
+        if (quizMasteryPending?.card === card) {
+            const pending = quizMasteryPending;
+            quizMasteryPending = null;
+            hideMasteredAnimation();
+            card.status = pending.previousStatus;
+            saveCards();
+            renderCards(masterFilter.value);
+            renderQuizQuestion();
+            scrollcards.querySelector("[data-quiz-master]")?.focus();
+            return;
+        }
+        if (masteryPlaying) return;
+        const pending = {card, previousStatus:card.status, state:quizState};
+        quizMasteryPending = pending;
+        card.status = "mastered";
+        quizMaster.querySelector("img").src = "goldstar.png";
+        quizMaster.classList.add("active-mastered");
+        quizMaster.setAttribute("aria-label", `Mark ${card.word} as not mastered`);
+        quizMaster.setAttribute("aria-pressed", "true");
+        saveCards();
+        renderCards(masterFilter.value);
+        playMasteredAnimation(() => {
+            if (quizMasteryPending !== pending || quizState !== pending.state || card.status !== "mastered") return;
+            quizMasteryPending = null;
+            if (quizState.results[quizState.index]?.correct) quizState.score -= 1;
+            quizState.queue.splice(quizState.index, 1);
+            quizState.results.splice(quizState.index, 1);
+            // Rebuild choices so this word is also removed from distractor answers.
+            quizState.choices = [];
+            spacedRepetitionQueue = spacedRepetitionQueue.filter(item => item.id !== card.id);
+            renderQuizQuestion();
+        });
+        return;
+    }
+    if (masteryPlaying && event.target.closest(".quiz-panel")) return;
+    const quizAnswer = event.target.closest("[data-quiz-answer]");
+    if (quizAnswer && quizState && !quizState.results[quizState.index]) {
+        const correct = quizAnswer.dataset.correct === "true";
+        if (correct) quizState.score += 1;
+        quizState.results[quizState.index] = {
+            word: practiceReverseSides ? quizState.queue[quizState.index].definition : quizState.queue[quizState.index].word,
+            selectedDefinition: quizAnswer.textContent,
+            correctDefinition: practiceReverseSides ? quizState.queue[quizState.index].word : quizState.queue[quizState.index].definition,
+            reversed: practiceReverseSides,
+            correct
+        };
+        recordStudyAnswer();
+        renderQuizQuestion();
+        const nextButton = scrollcards.querySelector("[data-quiz-next]");
+        nextButton.focus();
+        return;
+    }
+
+    if (event.target.closest("[data-quiz-next]")) {
+        if (!quizState?.results[quizState.index]) return;
+        quizState.index += 1;
+        renderQuizQuestion();
+        updateDog();
+        return;
+    }
+
+    if (event.target.closest("[data-quiz-back]")) {
+        if (!quizState || quizState.index === 0) return;
+        quizState.index -= 1;
+        renderQuizQuestion();
+        subtractDog();
+        return;
+    }
+
+    if (event.target.closest("[data-quiz-restart]")) {
+        startQuizSession();
+        return;
+    }
+
+    if (event.target.closest("[data-spaced-reveal]")) {
+        if (!revealTypedAnswer(scrollcards.querySelector(".spaced-panel"))) return;
+        scrollcards.querySelector(".spaced-answer").hidden = false;
+        event.target.closest("[data-spaced-reveal]").hidden = true;
+        scrollcards.querySelector(".spaced-ratings").hidden = false;
+        fitSpacedRepetitionCard();
+        return;
+    }
+
+    const ratingButton = event.target.closest("[data-spaced-rating]");
+    if (ratingButton && spacedRepetitionQueue.length) {
+        const card = spacedRepetitionQueue.shift();
+        const previousInterval = Math.max(0, Number(spacedRepetitionSchedule[card.id]?.intervalDays) || 0);
+        const rating = ratingButton.dataset.spacedRating;
+        const intervalDays = rating === "again" ? 0 : rating === "hard" ? Math.max(1, Math.round(previousInterval * 1.2))
+            : rating === "good" ? Math.max(1, Math.round(previousInterval * 2) || 1)
+            : Math.max(4, Math.round(previousInterval * 3) || 4);
+        const delay = rating === "again" ? 10 * 60 * 1000 : intervalDays * MILLISECONDS_PER_DAY;
+        spacedRepetitionSchedule[card.id] = { intervalDays, dueAt:Date.now() + delay };
+        recordStudyAnswer();
+        renderSpacedRepetitionCard();
+    }
 });
 
 function chooseCategory(button) {
-    categoryButtons.forEach((btn) => {
-        btn.classList.remove("selected-category");
-        btn.setAttribute("aria-pressed", "false");
-    });
-
-    button.classList.add("selected-category");
-    button.setAttribute("aria-pressed", "true");
-    cardCategory.value = button.dataset.category;
+    const selected = categoryList(cardCategory.value);
+    const name = button.dataset.category;
+    const index = selected.indexOf(name);
+    if (index >= 0) selected.splice(index, 1);
+    else {
+        if (selected.length === 3) {
+            updateCategorySelection("Choose up to 3 categories. Deselect one to add another.");
+            return false;
+        }
+        selected.push(name);
+    }
+    cardCategory.value = categoryValue(selected);
+    updateCategorySelection();
+    return true;
 }
+
+function updateCategorySelection(message = "") {
+    const selected = categoryList(cardCategory.value);
+    categoryButtons.forEach(button => {
+        const active = selected.includes(button.dataset.category);
+        button.classList.toggle("selected-category", active);
+        button.setAttribute("aria-pressed", String(active));
+    });
+    const notice = document.getElementById("categorySelectionMessage");
+    if (notice) { notice.textContent = message; notice.hidden = !message; }
+}
+
+let categoryContextTarget = null;
+const categoryContextMenu = document.getElementById("categoryContextMenu");
+
+function hideCategoryContextMenu() {
+    categoryContextMenu.hidden = true;
+    categoryContextTarget = null;
+}
+
+function requestCategoryDeletion(name) {
+    if (!categories.includes(name)) return;
+    hideCategoryContextMenu();
+    clearDeleteHighlight();
+    deleteTarget.type = "category";
+    deleteTarget.id = name;
+    showDeletePopup();
+}
+
+function deleteCategory(name) {
+    if (!categories.includes(name)) return;
+    categories = categories.filter(category => category !== name);
+    cards.forEach(card => {
+        if (card.setId === currentSet) card.category = categoryValue(categoryList(card.category).filter(category => category !== name));
+    });
+    cardCategory.value = categoryValue(categoryList(cardCategory.value).filter(category => category !== name));
+    if (masterFilter.value === name) masterFilter.value = "all";
+    if (globalThis.practiceCardFilter === name) globalThis.practiceCardFilter = "all";
+    renderCategoryControls();
+    saveCards();
+    renderCards(masterFilter.value);
+}
+
+async function editCategory(name) {
+    if (!categories.includes(name)) return;
+    const originalCategories = categories;
+    hideCategoryContextMenu();
+    const validate = value => window.flashcardCategories.add(
+        categories.filter(category => category !== name), normalizeCategory(value.trim()), true
+    ).error || "";
+    const entered = await requestRecordName("category", () => false, validate, name);
+    if (!entered || categories !== originalCategories || validate(entered)) return;
+    const renamed = normalizeCategory(entered.trim());
+    if (renamed === name) return;
+    categories = categories.map(category => category === name ? renamed : category);
+    cards.forEach(card => {
+        if (card.setId === currentSet) card.category = categoryValue(categoryList(card.category).map(category => category === name ? renamed : category));
+    });
+    cardCategory.value = categoryValue(categoryList(cardCategory.value).map(category => category === name ? renamed : category));
+    if (masterFilter.value === name) masterFilter.value = renamed;
+    if (goalPopupFilter.value === name) goalPopupFilter.value = renamed;
+    if (globalThis.practiceCardFilter === name) globalThis.practiceCardFilter = renamed;
+    renderCategoryControls();
+    saveCards();
+    renderCards(masterFilter.value);
+    [...categoryButtons].find(button => button.dataset.category === renamed)?.focus();
+}
+
+categoryButtonsContainer.addEventListener("contextmenu", event => {
+    const target = event.target.closest(".category-btn");
+    if (!target || target.disabled || !categories.includes(target.dataset.category)) return;
+    event.preventDefault();
+    categoryContextTarget = target.dataset.category;
+    categoryContextMenu.hidden = false;
+    const rect = target.getBoundingClientRect();
+    const x = event.clientX || rect.left;
+    const y = event.clientY || rect.bottom;
+    categoryContextMenu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - categoryContextMenu.offsetWidth - 8))}px`;
+    categoryContextMenu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - categoryContextMenu.offsetHeight - 8))}px`;
+    document.getElementById("editCategoryMenuButton").focus();
+});
+document.getElementById("editCategoryMenuButton").addEventListener("click", () => editCategory(categoryContextTarget));
+document.getElementById("deleteCategoryMenuButton").addEventListener("click", () => requestCategoryDeletion(categoryContextTarget));
+document.addEventListener("pointerdown", event => {
+    if (!categoryContextMenu.contains(event.target)) hideCategoryContextMenu();
+});
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !categoryContextMenu.hidden) {
+        hideCategoryContextMenu();
+        categoryButtons[0]?.focus();
+    }
+});
+document.addEventListener("scroll", hideCategoryContextMenu, true);
+window.addEventListener("resize", hideCategoryContextMenu);
+
+let categoryDrag = null;
+let suppressCategoryDragClick = false;
+let categoryPage = 0;
+
+function clearCategoryDrag() {
+    resetCategoryRowPreview();
+    const drag = categoryDrag;
+    cancelCategoryPageHover();
+    categoryDrag = null;
+    drag?.image?.remove();
+    if (drag?.parked) drag.sourceControl.remove();
+    categoryButtonsContainer.classList.remove("is-reordering");
+    categoryButtonsContainer.classList.remove("is-row-reordering");
+    categoryButtonsContainer.querySelectorAll(".category-drop-target, .category-drag-source").forEach(element => {
+        element.classList.remove("category-drop-target", "category-drag-source");
+    });
+}
+
+function resetCategoryRowPreview() {
+    if (!categoryDrag?.row) return;
+    categoryDrag.row.forEach(slot => {
+        slot.control.style.transform = slot.transform;
+        slot.control.style.opacity = slot.opacity;
+    });
+    categoryDrag.previewIndex = null;
+}
+
+function previewCategoryRow(index) {
+    if (!categoryDrag || categoryDrag.inDropdown) return;
+    const {row, from} = categoryDrag;
+    if (index < 0 || index >= row.length) return;
+    categoryDrag.previewIndex = index;
+    row.forEach((slot, original) => {
+        let destination = original;
+        if (from < 0) {
+            const sourceBeforePage = categories.indexOf(categoryDrag.name) < categoryPage * 5;
+            if (sourceBeforePage && original <= index) destination--;
+            if (!sourceBeforePage && original >= index) destination++;
+        } else if (original === from) destination = index;
+        else if (from < index && original > from && original <= index) destination--;
+        else if (from > index && original >= index && original < from) destination++;
+        const position = row[destination];
+        slot.control.style.opacity = destination < 0 || destination >= 5 ? "0" : slot.opacity;
+        const spacing = row.length > 1 ? row[1].left - row[0].left : slot.width + 6;
+        const left = position ? position.left : row[0].left + destination * spacing;
+        slot.control.style.transform = `translateX(${left - slot.left}px)`;
+    });
+}
+
+function categoryRowIndexAt(event) {
+    const row = categoryDrag?.row;
+    if (!row?.length || !Number.isFinite(event.clientX)) return -1;
+    const first = row[0];
+    const last = row[row.length - 1];
+    if (Number.isFinite(event.clientY) && (event.clientY < first.top - 6 || event.clientY > first.bottom + 6)) return -1;
+    const bounds = categoryButtonsContainer.getBoundingClientRect();
+    const right = Math.max(last.left + last.width, Number.isFinite(bounds.right) ? bounds.right : last.left + last.width);
+    if (event.clientX < first.left - 8 || event.clientX > right + 8) return -1;
+    return row.reduce((nearest, slot, index) =>
+        Math.abs(event.clientX - slot.left - slot.width / 2) < Math.abs(event.clientX - row[nearest].left - row[nearest].width / 2) ? index : nearest, 0);
+}
+
+categoryButtonsContainer.addEventListener("dragover", event => {
+    if (!categoryDrag || categoryDrag.inDropdown) return;
+    if (event.target?.closest?.(".category-page-arrow")) return;
+    if (!categoryDrag.row.length) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        return;
+    }
+    const index = categoryRowIndexAt(event);
+    if (index < 0) { resetCategoryRowPreview(); return; }
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    previewCategoryRow(index);
+}, true);
+
+categoryButtonsContainer.addEventListener("drop", event => {
+    if (!categoryDrag || categoryDrag.inDropdown) return;
+    if (event.target?.closest?.(".category-page-arrow")) return;
+    if (!categoryDrag.row.length) {
+        event.preventDefault();
+        event.stopPropagation();
+        const source = categoryDrag.name;
+        categoryPage = Math.floor((categories.length - 1) / 5);
+        moveCategory(source, categories[categories.length - 1], false);
+        clearCategoryDrag();
+        renderCategoryControls();
+        setTimeout(() => { suppressCategoryDragClick = false; }, 0);
+        return;
+    }
+    const index = categoryRowIndexAt(event);
+    if (index < 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const source = categoryDrag.name;
+    const target = categoryDrag.row[index].name;
+    moveCategory(source, target, false);
+    clearCategoryDrag();
+    setTimeout(() => { suppressCategoryDragClick = false; }, 0);
+}, true);
+
+categoryButtonsContainer.addEventListener("dragleave", event => {
+    if (!categoryButtonsContainer.contains(event.relatedTarget)) resetCategoryRowPreview();
+});
+
+function moveCategory(source, target, swap) {
+    if (!categories.includes(source) || !categories.includes(target) || source === target) return;
+    categories = window.flashcardCategories.rearrange(categories, source, target, swap);
+    clearCategoryDrag();
+    renderCategoryControls();
+    saveCards();
+    const status = document.getElementById("categoryDragStatus");
+    if (status) status.textContent = `${source} moved to position ${categories.indexOf(source) + 1}. Category order saved.`;
+}
+
+function categoryDragRow() {
+    return [...categoryButtons].map(control => {
+        const rect = control.getBoundingClientRect();
+        return {control, name:control.dataset.category, left:rect.left, top:rect.top, bottom:rect.bottom,
+            width:rect.width, transform:control.style.transform || "", opacity:control.style.opacity || ""};
+    });
+}
+
+function cancelCategoryPageHover() {
+    if (categoryDrag?.pageTimer != null) clearTimeout(categoryDrag.pageTimer);
+    if (categoryDrag) { categoryDrag.pageTimer = null; categoryDrag.hoverArrow = null; }
+}
+
+function changeCategoryPage(direction) {
+    resetCategoryRowPreview();
+    categoryPage += direction;
+    renderCategoryControls();
+    if (categoryDrag) {
+        categoryDrag.row = categoryDragRow();
+        categoryDrag.from = categoryDrag.row.findIndex(slot => slot.name === categoryDrag.name);
+        categoryDrag.row.forEach(slot => {
+            if (slot.name === categoryDrag.name) slot.control.classList.add("category-drag-source");
+        });
+    }
+}
+
+function hoverCategoryPage(arrow, direction, event) {
+    if (!categoryDrag) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    if (categoryDrag.hoverArrow === arrow) return;
+    cancelCategoryPageHover();
+    const drag = categoryDrag;
+    drag.hoverArrow = arrow;
+    drag.pageTimer = setTimeout(() => {
+        if (categoryDrag !== drag) return;
+        drag.pageTimer = null;
+        changeCategoryPage(direction);
+    }, 500);
+}
+
+function setCategoryDragImage(control, event) {
+    if (!event.dataTransfer?.setDragImage) return;
+    const rect = control.getBoundingClientRect();
+    const appearance = getComputedStyle(control);
+    const image = control.cloneNode(true);
+    image.id = "";
+    image.setAttribute("aria-hidden", "true");
+    image.tabIndex = -1;
+    Object.assign(image.style, {
+        position:"fixed", left:`${rect.left}px`, top:`${rect.top}px`,
+        width:`${rect.width}px`, height:`${rect.height}px`,
+        minWidth:"0", maxWidth:"none", boxSizing:"border-box", margin:"0",
+        transform:"none", transition:"none", opacity:"1", zIndex:"100000", pointerEvents:"none",
+        font:appearance.font, color:appearance.color, background:appearance.background,
+        border:appearance.border, borderRadius:appearance.borderRadius, padding:appearance.padding
+    });
+    document.body.appendChild(image);
+    categoryDrag.image = image;
+    const x = Number.isFinite(event.clientX) ? event.clientX - rect.left : rect.width / 2;
+    const y = Number.isFinite(event.clientY) ? event.clientY - rect.top : rect.height / 2;
+    event.dataTransfer.setDragImage(image, Math.max(0, Math.min(rect.width, x)), Math.max(0, Math.min(rect.height, y)));
+    // Let the browser capture the visible copy before hiding the source to leave
+    // its insertion gap. The captured drag image follows the pointer on its own.
+    requestAnimationFrame(() => image.remove());
+}
+
+function enableCategoryDrag(control, inDropdown = false) {
+    control.draggable = true;
+    control.setAttribute("aria-describedby", "categoryDragStatus");
+    control.addEventListener("dragstart", event => {
+        event.stopPropagation();
+        hideCategoryContextMenu();
+        const row = categoryDragRow();
+        categoryDrag = {name:control.dataset.category, sourceControl:control, inDropdown, row,
+            from:row.findIndex(slot => slot.control === control), previewIndex:null};
+        suppressCategoryDragClick = true;
+        if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", categoryDrag.name);
+            setCategoryDragImage(control, event);
+        }
+        control.classList.add("category-drag-source");
+        categoryButtonsContainer.classList.add("is-reordering");
+        if (!inDropdown) categoryButtonsContainer.classList.add("is-row-reordering");
+    });
+    control.addEventListener("dragover", event => {
+        if (!categoryDrag || categoryDrag.name === control.dataset.category) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        if (!categoryDrag.inDropdown && !inDropdown) {
+            previewCategoryRow(categoryDrag.row.findIndex(slot => slot.control === control));
+        } else control.classList.add("category-drop-target");
+    });
+    control.addEventListener("dragleave", event => {
+        if (!control.contains(event.relatedTarget)) control.classList.remove("category-drop-target");
+    });
+    control.addEventListener("drop", event => {
+        if (!categoryDrag) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const source = categoryDrag;
+        moveCategory(source.name, control.dataset.category, source.inDropdown || inDropdown);
+        clearCategoryDrag();
+        setTimeout(() => { suppressCategoryDragClick = false; }, 0);
+    });
+    control.addEventListener("dragend", () => {
+        clearCategoryDrag();
+        setTimeout(() => { suppressCategoryDragClick = false; }, 0);
+    });
+    control.addEventListener("click", event => {
+        if (!suppressCategoryDragClick) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        event.stopPropagation();
+    });
+}
+
+function getCategoryColor(name) {
+    const palette = ["#D6DCC0", "#F3B09D", "#E8D1BA", "#F8E8B5", "#F8D2AF"];
+    return palette[Math.max(0, categories.indexOf(name)) % palette.length];
+}
+
+function renderCategoryControls() {
+    hideCategoryContextMenu();
+    if (categoryDrag) {
+        // Keep the native drag source mounted: removing it cancels browser dragging.
+        const source = categoryDrag.sourceControl;
+        const rect = source.getBoundingClientRect();
+        [...categoryButtonsContainer.children].forEach(child => { if (child !== source) child.remove(); });
+        Object.assign(source.style, {position:"absolute", width:`${rect.width}px`, height:`${rect.height}px`, opacity:"0", pointerEvents:"none"});
+        source.dataset.categoryDragParked = "true";
+        categoryDrag.parked = true;
+    } else categoryButtonsContainer.replaceChildren();
+    const isPro = hasProStudyModes();
+    if (!isPro) cardCategory.value = categoryValue(categoryList(cardCategory.value).filter(name => categories.slice(0, 5).includes(name)));
+    const page = window.flashcardCategories.page(categories, isPro, categoryPage);
+    categoryPage = page.index;
+    // Empty slots stay empty, so paging never moves or stretches the five positions.
+    categoryButtonsContainer.style.gridTemplateColumns = "repeat(5, minmax(0, 1fr))";
+    categoryButtonsContainer.classList.toggle("fewer-categories", false);
+    categoryButtonsContainer.onfocusout = null;
+    page.values.forEach((name, index) => {
+        const control = document.createElement("button");
+        control.type = "button";
+        control.className = "category-btn";
+        const sizingLabel = document.createElement("span");
+        sizingLabel.className = "category-slot-size";
+        sizingLabel.textContent = ["Noun", "Verb", "Adjective", "Adverb", "Other"][index];
+        sizingLabel.setAttribute("aria-hidden", "true");
+        const label = document.createElement("span");
+        label.className = "category-slot-label";
+        label.textContent = name;
+        control.append(sizingLabel, label);
+        control.dataset.category = name;
+        control.style.setProperty("--category-bg", getCategoryColor(name));
+        control.title = name;
+        control.setAttribute("aria-label", name);
+        enableCategoryDrag(control);
+        categoryButtonsContainer.appendChild(control);
+    });
+    if (page.add) {
+        const add = document.createElement("button");
+        add.type = "button";
+        add.className = "category-btn category-add-btn";
+        add.textContent = "+";
+        add.title = "Add category";
+        add.setAttribute("aria-label", "Add category");
+        add.addEventListener("click", createCategoryFromPlus);
+        categoryButtonsContainer.appendChild(add);
+    }
+    const addArrow = direction => {
+        const arrow = document.createElement("button");
+        arrow.type = "button";
+        arrow.className = direction > 0 ? "category-page-arrow category-page-next" : "category-page-arrow category-page-previous";
+        arrow.textContent = "";
+        arrow.setAttribute("aria-label", direction > 0 ? "Next five categories" : "Previous five categories");
+        arrow.title = direction > 0 ? "Next categories. Hold a dragged category here to browse." : "Previous categories. Hold a dragged category here to browse.";
+        arrow.addEventListener("click", () => {
+            changeCategoryPage(direction);
+            const status = document.getElementById("categoryDragStatus");
+            if (status) status.textContent = `Category page ${categoryPage + 1} of ${page.count}.`;
+            const replacement = categoryButtonsContainer.querySelector(direction > 0 ? ".category-page-next" : ".category-page-previous")
+                || categoryButtonsContainer.querySelector(".category-btn");
+            replacement?.focus();
+        });
+        arrow.addEventListener("dragenter", event => hoverCategoryPage(arrow, direction, event));
+        arrow.addEventListener("dragover", event => hoverCategoryPage(arrow, direction, event));
+        arrow.addEventListener("dragleave", event => {
+            if (categoryDrag?.hoverArrow === arrow && !arrow.contains(event.relatedTarget)) cancelCategoryPageHover();
+        });
+        categoryButtonsContainer.appendChild(arrow);
+    };
+    if (page.index > 0) addArrow(-1);
+    if (page.index + 1 < page.count) addArrow(1);
+    categoryButtons = [...categoryButtonsContainer.querySelectorAll(".category-btn:not(:disabled):not(.category-add-btn)")]
+        .filter(button => !button.dataset.categoryDragParked);
+    renderCategoryFilters();
+    updateCategorySelection();
+}
+
+function renderCategoryFilters() {
+    [[masterFilter, ["all", "mastered"]], [goalPopupFilter, ["all", "mastered", "unmastered"]]].forEach(([select, statuses]) => {
+        const selected = select.value;
+        select.replaceChildren();
+        [...statuses, ...categories].forEach(name => {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            select.appendChild(option);
+        });
+        select.value = [...statuses, ...categories].includes(selected) ? selected : "all";
+    });
+}
+
+async function createCategoryFromPlus() {
+    const name = await requestRecordName("category", () => false, value =>
+        window.flashcardCategories.add(categories, normalizeCategory(value.trim()), hasProStudyModes()).error || "");
+    if (!name) return;
+    const result = window.flashcardCategories.add(categories, normalizeCategory(name.trim()), hasProStudyModes());
+    if (result.error) return;
+    categories = result.categories;
+    categoryPage = Math.floor((categories.length - 1) / 5);
+    renderCategoryControls();
+    saveCards();
+    categoryButtons[categoryButtons.length - 1]?.focus();
+}
+
+renderCategoryControls();
 
 function applyCardFieldSettings() {
     showPronunciationSetting.checked = showPronunciationField;
+    showSentenceSetting.checked = showSentenceField;
     showCategorySetting.checked = showCategoryField;
     cardForm.classList.toggle(
         "all-card-fields-visible",
+        showPronunciationField && showSentenceField && showCategoryField
+    );
+    cardForm.classList.toggle(
+        "all-text-fields-visible",
+        showPronunciationField && showSentenceField
+    );
+    cardForm.classList.toggle(
+        "pronunciation-category-visible",
         showPronunciationField && showCategoryField
+    );
+    cardForm.classList.toggle(
+        "sentence-category-visible",
+        showSentenceField && showCategoryField
+    );
+    cardForm.classList.toggle(
+        "single-detail-field-visible",
+        !showCategoryField && showPronunciationField !== showSentenceField
     );
     cardForm.classList.toggle("category-field-visible", showCategoryField);
     cardForm.classList.toggle(
         "basic-card-fields-only",
-        !showPronunciationField && !showCategoryField
+        !showPronunciationField && !showSentenceField && !showCategoryField
     );
     cardPronunciationInput.hidden = !showPronunciationField;
     cardPronunciationInput.classList.toggle("optional-card-field", !showPronunciationField);
+    cardSentenceInput.hidden = !showSentenceField;
+    cardSentenceInput.classList.toggle("optional-card-field", !showSentenceField);
     categoryButtonsContainer.hidden = !showCategoryField;
     categoryButtonsContainer.classList.toggle("optional-card-field", !showCategoryField);
 
     if (!showPronunciationField) cardPronunciationInput.value = "";
+    if (!showSentenceField) cardSentenceInput.value = "";
     if (!showCategoryField) {
         cardCategory.value = "";
         categoryButtons.forEach((button) => {
@@ -556,6 +2336,7 @@ function applyCardFieldSettings() {
             button.setAttribute("aria-pressed", "false");
         });
     }
+    updateCategorySelection();
 }
 
 function closeCardSettings() {
@@ -574,6 +2355,12 @@ cardSettingsPanel.addEventListener("click", (event) => event.stopPropagation());
 
 showPronunciationSetting.addEventListener("change", () => {
     showPronunciationField = showPronunciationSetting.checked;
+    applyCardFieldSettings();
+    saveCards();
+});
+
+showSentenceSetting.addEventListener("change", () => {
+    showSentenceField = showSentenceSetting.checked;
     applyCardFieldSettings();
     saveCards();
 });
@@ -620,9 +2407,11 @@ cardTextInput.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (showPronunciationField) {
         cardPronunciationInput.focus();
-    } else if (showCategoryField) {
-        chooseCategory(categoryButtons[0]); // Noun is the default.
-        categoryButtons[0].focus();
+    } else if (showSentenceField) {
+        cardSentenceInput.focus();
+    } else if (showCategoryField && categoryButtons.length) {
+        const selected = [...categoryButtons].find(button => categoryList(cardCategory.value).includes(button.dataset.category)) || categoryButtons[0];
+        selected.focus();
     } else {
         cardForm.requestSubmit();
     }
@@ -631,9 +2420,22 @@ cardTextInput.addEventListener("keydown", (event) => {
 cardPronunciationInput.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    if (showCategoryField) {
-        chooseCategory(categoryButtons[0]);
-        categoryButtons[0].focus();
+    if (showSentenceField) {
+        cardSentenceInput.focus();
+    } else if (showCategoryField && categoryButtons.length) {
+        const selected = [...categoryButtons].find(button => categoryList(cardCategory.value).includes(button.dataset.category)) || categoryButtons[0];
+        selected.focus();
+    } else {
+        cardForm.requestSubmit();
+    }
+});
+
+cardSentenceInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (showCategoryField && categoryButtons.length) {
+        const selected = [...categoryButtons].find(button => categoryList(cardCategory.value).includes(button.dataset.category)) || categoryButtons[0];
+        selected.focus();
     } else {
         cardForm.requestSubmit();
     }
@@ -645,12 +2447,14 @@ cardTextInput.addEventListener("input", () => {
     updateCreateCardSubmitState();
 });
 
-categoryButtons.forEach((button, index) => {
-    button.addEventListener("click", () => {
-        chooseCategory(button);
-    });
-
-    button.addEventListener("keydown", (event) => {
+categoryButtonsContainer.addEventListener("click", event => {
+    const button = event.target.closest(".category-btn");
+    if (button && !button.disabled && !button.classList.contains("category-add-btn") && !button.hasAttribute("aria-haspopup")) chooseCategory(button);
+});
+categoryButtonsContainer.addEventListener("keydown", event => {
+        const button = event.target.closest(".category-btn");
+        if (!button || button.disabled || button.classList.contains("category-add-btn")) return;
+        const index = [...categoryButtons].indexOf(button);
         if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
             event.preventDefault();
             event.stopPropagation();
@@ -658,26 +2462,27 @@ categoryButtons.forEach((button, index) => {
             const nextIndex = (index + direction + categoryButtons.length) % categoryButtons.length;
             const nextButton = categoryButtons[nextIndex];
 
-            chooseCategory(nextButton);
             nextButton.focus();
         }
 
         if (event.key === "Enter") {
+            if (button.hasAttribute("aria-haspopup")) return;
             event.preventDefault();
-            chooseCategory(button);
+            if (!categoryList(cardCategory.value).includes(button.dataset.category) && !chooseCategory(button)) return;
             cardForm.requestSubmit();
         }
-    });
 });
 
-cardForm.addEventListener("submit",(e)=>{
+cardForm.addEventListener("submit",async (e)=>{
     e.preventDefault();
+    if (!currentSet || !canCreateRecord("cards")) return;
     // hide both first
     errorMessage.classList.add("error-message-hidden");
     successMessage.classList.add("success-message-hidden");
     const parsedCardText = parseWordAndDefinition(cardTextInput.value);
-    const category = showCategoryField && cardCategory.value ? cardCategory.value : "other";
+    const category = showCategoryField && cardCategory.value ? cardCategory.value : "";
     const pronunciation = showPronunciationField ? cardPronunciationInput.value.trim() : "";
+    const sentence = showSentenceField ? cardSentenceInput.value.trim() : "";
 
     if (!parsedCardText) {
         cardTextInput.setCustomValidity("Enter a word and definition separated by =.");
@@ -689,8 +2494,8 @@ cardForm.addEventListener("submit",(e)=>{
     const { word, definition } = parsedCardText;
     const exists=cards.some(card=>
         !card.hidden &&
-        card.language===currentLanguage && 
-        card.set === currentSet &&
+        card.languageId===currentLanguage && 
+        card.setId === currentSet &&
         String(card.word || "").trim().toLowerCase()===word.toLowerCase()
     );
 if(exists){
@@ -705,13 +2510,25 @@ if(exists){
 
     return;
 };
-    const newCard = {id:crypto.randomUUID(),word,definition,pronunciation,category, language: currentLanguage,set:currentSet, status:"new"};
-    cards.unshift(newCard);
-    saveCards();
+    const newCard = {
+        id:crypto.randomUUID(),
+        word,
+        definition,
+        pronunciation,
+        sentence,
+        category,
+        languageId:currentLanguage,
+        setId:currentSet,
+        status:"new",
+        hidden:false
+    };
+    if (!await persistNewRecord("cards", newCard)) return;
     cardTextInput.value = "";
     cardPronunciationInput.value = "";
+    cardSentenceInput.value = "";
     cardCategory.value = "";
     updateCreateCardSubmitState();
+    updateCategorySelection();
 
 categoryButtons.forEach((button) => {
     button.classList.remove("selected-category");
@@ -729,23 +2546,37 @@ categoryButtons.forEach((button) => {
 
 
 function renderlanguagebtns(){
+    updateAccountUsage();
     langoptions.innerHTML="";
 
     if (languages.length === 0) {
         const emptyMessage = document.createElement("p");
         emptyMessage.className = "no-languages-message";
-        emptyMessage.textContent = "no languages yet...";
+        emptyMessage.textContent = "Add your first language!";
         langoptions.appendChild(emptyMessage);
         return;
     }
 
     languages.forEach((lang) => {
         const langbtn=document.createElement('button');
-        langbtn.textContent=lang;
+        langbtn.textContent=lang.name;
+        langbtn.dataset.recordId=lang.id;
         langbtn.classList.add("lang-btn");
         langbtn.draggable=true;
+        langbtn.addEventListener("contextmenu", event => {
+            event.preventDefault();
+            renameRecord("language", lang.id);
+        });
         langbtn.addEventListener("click",()=>{
-            currentLanguage=lang;
+            if (deleteSelectionMode === "language") {
+                deleteTarget.type = "language";
+                deleteTarget.id = lang.id;
+                setDeleteSelectionMode(null);
+                showDeletePopup();
+                return;
+            }
+            currentLanguage=lang.id;
+            currentSet = null;
             langscreen.classList.add("mainscreenlang");
             setsScreen.classList.remove("hiddensetsScreen");
             renderSets();
@@ -758,12 +2589,45 @@ function renderlanguagebtns(){
 let draggedLang= null;
 let draggedSet = null;
 let wasDragging = false;
+let deleteSelectionMode = null;
+
+function setDeleteSelectionMode(mode) {
+    deleteSelectionMode = mode;
+    const deletingLanguage = mode === "language";
+    const deletingSet = mode === "set";
+
+    langscreen.classList.toggle("delete-selection-mode", deletingLanguage);
+    setsScreen.classList.toggle("delete-selection-mode", deletingSet);
+    deletelangbtn.classList.toggle("delete-selection-active", deletingLanguage);
+    deleteSetBtn.classList.toggle("delete-selection-active", deletingSet);
+    deletelangbtn.textContent = deletingLanguage ? "Cancel Delete" : "- Delete Language";
+    deleteSetBtn.textContent = deletingSet ? "Cancel Delete" : "- Delete Set";
+    deletelangbtn.setAttribute("aria-pressed", String(deletingLanguage));
+    deleteSetBtn.setAttribute("aria-pressed", String(deletingSet));
+}
+
+deletelangbtn.addEventListener("click", () => {
+    if (deleteSelectionMode === "language") {
+        setDeleteSelectionMode(null);
+        return;
+    }
+    if (languages.length > 0) setDeleteSelectionMode("language");
+});
+
+deleteSetBtn.addEventListener("click", () => {
+    if (deleteSelectionMode === "set") {
+        setDeleteSelectionMode(null);
+        return;
+    }
+    const hasSets = sets.some(set => set.languageId === currentLanguage);
+    if (hasSets) setDeleteSelectionMode("set");
+});
 
 
 
 document.addEventListener("dragstart",(e)=>{
     if (e.target.classList.contains("lang-btn")){
-        draggedLang=e.target.textContent;
+        draggedLang=e.target.dataset.recordId;
 
     }
 })
@@ -781,38 +2645,113 @@ deletelangbtn.addEventListener("drop",()=>{
     deleteTarget.id = draggedLang;
 
     // show confirmation popup
-    deletePopup.classList.remove("popup-hidden");
+    setDeleteSelectionMode(null);
+    showDeletePopup();
 
     // clear dragged item
     draggedLang = null;
 
-    /*if(!draggedLang) return
-    languages=languages.filter(lang=>lang !==draggedLang);
-    localStorage.setItem("languages", JSON.stringify(languages));
-    cards= cards.filter(card=> card.language !==draggedLang);
-    saveCards();
-
-    if (currentLanguage===draggedLang){
-        currentLanguage=null;
-        options.classList.add("hidden");
-        langscreen.classList.remove("mainscreenlang")
-
-    }
-    renderlanguagebtns();
-    renderCards(masterFilter.value)
-    draggedLang=null;
-    */
 })
 
-addlangbtn.addEventListener("click",()=>{
-    const newLang = prompt("enter language name:");
+const namePopup = document.getElementById("namePopup");
+const namePopupInput = document.getElementById("namePopupInput");
+const namePopupError = document.getElementById("namePopupError");
+let resolveNamePopup = null;
+let nameAlreadyExists = () => false;
+let validateRecordName = () => "";
+
+function requestRecordName(kind, exists, validate = () => "", initialName = "") {
+    if (namePopup.open) return Promise.resolve(null);
+    document.getElementById("namePopupTitle").textContent = initialName ? `Rename ${kind}:` : `Enter ${kind} name:`;
+    namePopupInput.value = initialName;
+    namePopupInput.placeholder = `${kind} name`;
+    namePopupError.textContent = "";
+    nameAlreadyExists = exists;
+    validateRecordName = validate;
+    namePopup.returnValue = "";
+    return new Promise(resolve => {
+        resolveNamePopup = resolve;
+        namePopup.showModal();
+        positionAppPopups();
+        namePopupInput.focus();
+        if (initialName) namePopupInput.select();
+    });
+}
+
+async function renameRecord(kind, id) {
+    if (creationSaving || namePopup.open) return;
+    const records = kind === "language" ? languages : sets;
+    const record = records.find(item => item.id === id);
+    if (!record) return;
+    const owner = activeAuthUserId;
+    const exists = name => records.some(item => item.id !== id &&
+        (kind === "language" || item.languageId === record.languageId) &&
+        item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+    setDeleteSelectionMode(null);
+    const name = await requestRecordName(kind, exists, () => "", record.name);
+    if (!name || name === record.name || exists(name) || owner !== activeAuthUserId ||
+        !(kind === "language" ? languages : sets).includes(record)) return;
+    creationSaving = true;
+    const app = document.getElementById("start");
+    const wasInert = app.inert;
+    app.inert = true;
+    signOutButton.disabled = true;
+    showLimitMessage("Saving...");
+    try {
+        const snapshot = getAppData();
+        const key = kind === "language" ? "languages" : "sets";
+        snapshot[key] = snapshot[key].map(item => item.id === id ? {...item, name} : item);
+        await window.flashcardStorage.save(snapshot);
+        if (owner !== activeAuthUserId) return;
+        record.name = name;
+        if (kind === "language") renderlanguagebtns();
+        else renderSets();
+        showLimitMessage("");
+    } catch (error) {
+        if (owner === activeAuthUserId) showLimitMessage(error.message || "Couldn't rename. Please try again.");
+    } finally {
+        creationSaving = false;
+        app.inert = wasInert;
+        signOutButton.disabled = false;
+        updateAccountUsage();
+    }
+}
+
+document.getElementById("namePopupForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const name = namePopupInput.value.trim();
+    const validationError = validateRecordName(name);
+    if (validationError) {
+        namePopupError.textContent = validationError;
+        namePopupInput.focus();
+        return;
+    }
+    if (!name || nameAlreadyExists(name)) {
+        namePopupError.textContent = name ? "That name already exists." : "Please enter a name.";
+        namePopupInput.focus();
+        return;
+    }
+    namePopup.close(name);
+});
+namePopupInput.addEventListener("input", () => { namePopupError.textContent = ""; });
+document.getElementById("namePopupCancel").addEventListener("click", () => namePopup.close(""));
+namePopup.addEventListener("close", () => {
+    const resolve = resolveNamePopup;
+    resolveNamePopup = null;
+    if (resolve) resolve(namePopup.returnValue || null);
+});
+
+addlangbtn.addEventListener("click",async ()=>{
+    setDeleteSelectionMode(null);
+    if (!canCreateRecord("languages")) return;
+    const newLang = await requestRecordName("language", name =>
+        languages.some(language => language.name.toLocaleLowerCase() === name.toLocaleLowerCase()));
     if(!newLang) return;
-    if (languages.includes(newLang)){
+    if (languages.some(language => language.name.toLocaleLowerCase() === newLang.toLocaleLowerCase())){
         alert("language already exists!");
         return;
     }
-    languages.push(newLang);
-    saveAppData();
+    if (!await persistNewRecord("languages", { id:crypto.randomUUID(), name:newLang })) return;
     renderlanguagebtns();
 }) 
 
@@ -820,7 +2759,7 @@ document.addEventListener("dragstart", (e) => {
 
     if (e.target.classList.contains("set-btn")) {
 
-        draggedSet = e.target.textContent;
+        draggedSet = e.target.dataset.recordId;
         wasDragging = true;
     }
 });
@@ -859,7 +2798,8 @@ deleteSetBtn.addEventListener("drop", () => {
     deleteTarget.id = draggedSet;
 
     // show popup (THIS is the key missing line)
-    deletePopup.classList.remove("popup-hidden");
+    setDeleteSelectionMode(null);
+    showDeletePopup();
 
     draggedSet = null;
 });
@@ -867,42 +2807,81 @@ deleteSetBtn.addEventListener("drop", () => {
 
 
 
+function updateSetUsageBars() {
+    const plan = window.accountLimits.getPlan();
+    const limit = window.accountLimits.limits.cards;
+    setsContainer.querySelectorAll(".set-btn").forEach(button => {
+        button.querySelector(".set-card-usage")?.remove();
+        button.classList.toggle("has-card-usage", plan.ready && !plan.isPro);
+        if (!plan.ready || plan.isPro) return;
+        const count = cards.filter(card => String(card.setId) === button.dataset.recordId).length;
+        const usage = document.createElement("span");
+        usage.className = "set-card-usage";
+        const label = document.createElement("span");
+        label.className = "set-card-usage-label";
+        label.textContent = `${count} / ${limit}`;
+        const bar = document.createElement("span");
+        bar.className = "set-card-usage-track";
+        bar.setAttribute("role", "meter");
+        bar.setAttribute("aria-label", "Card slots used");
+        bar.setAttribute("aria-valuemin", "0");
+        bar.setAttribute("aria-valuemax", String(limit));
+        bar.setAttribute("aria-valuenow", String(Math.min(count, limit)));
+        bar.setAttribute("aria-valuetext", `${count} of ${limit} cards`);
+        const fill = document.createElement("span");
+        fill.style.width = `${Math.min(count / limit, 1) * 100}%`;
+        bar.appendChild(fill);
+        usage.append(label, bar);
+        button.appendChild(usage);
+    });
+}
+
 function renderSets() {
+    updateAccountUsage();
 
     setsContainer.innerHTML = "";
 
-    // get all unique sets for current language
-    const sets = [...new Set(
-        cards
-        .filter(card => card.language === currentLanguage)
-        .map(card => card.set)
-    )];
-    if (sets.length === 0) {
+    const languageSets = sets.filter(set => set.languageId === currentLanguage);
+    if (languageSets.length === 0) {
 
         setsContainer.innerHTML = `
             <p class="no-sets-message">
-                no sets yet...
+                Create your first set!
             </p>
         `;
 
         return;
     }
 
-    sets.forEach(setName => {
+    languageSets.forEach(set => {
 
         const setBtn = document.createElement("button");
 
         setBtn.classList.add("set-btn");
 
-        setBtn.textContent = setName;
+        setBtn.textContent = set.name;
+        setBtn.dataset.recordId = set.id;
 
         setBtn.draggable = true;
+        setBtn.addEventListener("contextmenu", event => {
+            event.preventDefault();
+            renameRecord("set", set.id);
+        });
 
         setBtn.addEventListener("click", () => {
     
                 if (wasDragging) return;
 
-            currentSet = setName;
+            if (deleteSelectionMode === "set") {
+                deleteTarget.type = "set";
+                deleteTarget.id = set.id;
+                setDeleteSelectionMode(null);
+                showDeletePopup();
+                return;
+            }
+
+            activateSetCategories(set.id);
+            updateAccountUsage();
 
             setsScreen.classList.add("hiddensetsScreen");
 
@@ -912,37 +2891,37 @@ function renderSets() {
 
         setsContainer.appendChild(setBtn);
     });
+    updateSetUsageBars();
 }
 
 
-addSetBtn.addEventListener("click", () => {
+addSetBtn.addEventListener("click", async () => {
+    setDeleteSelectionMode(null);
+    if (!currentLanguage || !canCreateRecord("sets")) return;
 
-    const setName = prompt("Enter set name:");
+    const setName = await requestRecordName("set", name => sets.some(set =>
+        set.languageId === currentLanguage && set.name.toLocaleLowerCase() === name.toLocaleLowerCase()));
 
-    if (!setName) return;
+    if (!setName || !currentLanguage) return;
 
-    // create placeholder card
-    cards.push({
-        id: crypto.randomUUID(),
-        word: "_placeholder_",
-        definition: "__placeholder__",
-        category: "all",
-        language: currentLanguage,
-        set: setName,
-        hidden: true,
-        status: "new"
-    });
+    const alreadyExists = sets.some(set =>
+        set.languageId === currentLanguage &&
+        set.name.toLocaleLowerCase() === setName.toLocaleLowerCase()
+    );
+    if (alreadyExists) {
+        alert("set already exists!");
+        return;
+    }
 
-    saveCards();
+    if (!await persistNewRecord("sets", { id:crypto.randomUUID(), languageId:currentLanguage, name:setName })) return;
 
     renderSets();
 });
 
 
-function fitPracticeText(element, maximumFontSize) {
-    if (!element || element.classList.contains("hidden-definition")) return;
+function fitPracticeText(element, maximumFontSize, minimumFontSize = 8) {
+    if (!element || element.hidden || element.classList.contains("hidden-definition")) return;
 
-    const minimumFontSize = 8;
     let low = minimumFontSize;
     let high = maximumFontSize;
     let bestFit = minimumFontSize;
@@ -964,18 +2943,243 @@ function fitPracticeText(element, maximumFontSize) {
     element.style.fontSize = `${bestFit}px`;
 }
 
+function getStudyPromptInkBottom(word) {
+    const range = document.createRange();
+    range.selectNodeContents(word);
+    const lines = [...range.getClientRects()];
+    const lastLine = lines[lines.length - 1];
+    if (!lastLine) return word.getBoundingClientRect().bottom;
+    const style = getComputedStyle(word);
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    let text = word.textContent;
+    // Measure the final visible line when a long prompt wraps.
+    if (lines.length > 1 && word.firstChild === word.lastChild && word.firstChild?.nodeType === 3) {
+        let low = 0;
+        let high = Math.max(0, text.length - 1);
+        while (low < high) {
+            const middle = Math.floor((low + high) / 2);
+            range.setStart(word.firstChild, middle);
+            range.setEnd(word.firstChild, middle + 1);
+            if (range.getBoundingClientRect().top < lastLine.top - 0.5) low = middle + 1;
+            else high = middle;
+        }
+        text = text.slice(low);
+    }
+    const metrics = context.measureText(text);
+    const scale = word.getBoundingClientRect().height / word.offsetHeight;
+    if (!scale || !Number.isFinite(metrics.fontBoundingBoxAscent) || !Number.isFinite(metrics.actualBoundingBoxDescent)) {
+        return lastLine.bottom;
+    }
+    // DOM text rectangles include empty space below the letters. Canvas exposes
+    // the actual ink descent, including letters such as g, p and y.
+    return lastLine.top + (metrics.fontBoundingBoxAscent + metrics.actualBoundingBoxDescent) * scale;
+}
+
+function getStudyTextInkBounds(element, scale) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const lines = [...range.getClientRects()];
+    if (!lines.length) return element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const context = document.createElement("canvas").getContext("2d");
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const metrics = context.measureText(element.textContent);
+    if (![metrics.fontBoundingBoxAscent, metrics.actualBoundingBoxAscent, metrics.actualBoundingBoxDescent].every(Number.isFinite)) {
+        return {top:lines[0].top, bottom:lines[lines.length - 1].bottom};
+    }
+    return {
+        top:lines[0].top + (metrics.fontBoundingBoxAscent - metrics.actualBoundingBoxAscent) * scale,
+        bottom:lines[lines.length - 1].top + (metrics.fontBoundingBoxAscent + metrics.actualBoundingBoxDescent) * scale
+    };
+}
+
+function centerTypingCategory(panel) {
+    if (!panel.classList?.contains("typing-practice")) return;
+    const details = panel.querySelector('.practice-card-details[data-detail-count="1"]');
+    const category = details?.querySelector(".practice-card-category");
+    if (!category) return;
+    const row = panel.querySelector(".practice-typing-row");
+    const word = panel.querySelector("h2");
+    if (!row || !word) return;
+    details.style.transform = "none";
+    // Balance the visible gaps, excluding the font's invisible bottom padding.
+    const midpoint = (getStudyPromptInkBottom(word) + row.getBoundingClientRect().top) / 2;
+    const rect = category.getBoundingClientRect();
+    const scale = word.getBoundingClientRect().height / word.offsetHeight;
+    if (scale > 0) {
+        details.style.transform = `translateY(${(midpoint - (rect.top + rect.height / 2)) / scale}px)`;
+    }
+}
+
+function centerTypingText(panel) {
+    if (!panel.classList?.contains("typing-practice")) return;
+    const word = panel.querySelector("h2");
+    const row = panel.querySelector(".practice-typing-row");
+    if (!word || !row) return;
+    const scale = word.getBoundingClientRect().height / word.offsetHeight;
+    if (!(scale > 0)) return;
+    const pronunciation = panel.querySelector(".practice-card-pronunciation");
+    const category = panel.querySelector(".practice-card-category");
+    if (pronunciation) {
+        pronunciation.style.transform = "none";
+        pronunciation.style.fontSize = "";
+        fitPracticeText(pronunciation, parseFloat(getComputedStyle(pronunciation).fontSize), 6);
+        const lowerEdge = category ? category.getBoundingClientRect().top : row.getBoundingClientRect().top;
+        const target = (getStudyPromptInkBottom(word) + lowerEdge) / 2;
+        const ink = getStudyTextInkBounds(pronunciation, scale);
+        pronunciation.style.transform = `translateY(${(target - (ink.top + ink.bottom) / 2) / scale}px)`;
+    }
+    const answer = panel.querySelector("#hiddef:not(.hidden-definition), .spaced-answer:not([hidden])");
+    if (!answer) return;
+    const progress = panel.querySelector(".spaced-progress .quiz-progress-track") || document.getElementById("tomatoMeter");
+    if (!progress?.getBoundingClientRect) return;
+    const progressRect = progress.getBoundingClientRect();
+    const rowBottom = row.getBoundingClientRect().bottom;
+    if (!progressRect.height || progressRect.top <= rowBottom) return;
+    const target = (rowBottom + progressRect.top) / 2;
+    let halfSpace = (progressRect.top - rowBottom) / 2 - 4 * scale;
+    const ratings = panel.querySelector(".spaced-ratings:not([hidden])");
+    let ratingsTop;
+    if (ratings) {
+        ratingsTop = progressRect.top - ratings.getBoundingClientRect().height - 4 * scale;
+        halfSpace = Math.min(halfSpace, ratingsTop - target - 3 * scale);
+    }
+    answer.style.transform = "none";
+    answer.style.height = `${Math.max(4, Math.min(64, Math.floor(halfSpace * 2 / scale)))}px`;
+    answer.style.fontSize = "";
+    fitPracticeText(answer, parseFloat(getComputedStyle(answer).fontSize), 6);
+    const ink = getStudyTextInkBounds(answer, scale);
+    answer.style.transform = `translateY(${(target - (ink.top + ink.bottom) / 2) / scale}px)`;
+    if (ratings) {
+        ratings.style.transform = "none";
+        ratings.style.transform = `translateY(${(ratingsTop - ratings.getBoundingClientRect().top) / scale}px)`;
+    }
+}
+
 function fitCurrentPracticeCard() {
     const currentCard = scrollcards.querySelector(".current-scroll-card");
     if (!currentCard) return;
 
     fitPracticeText(currentCard.querySelector(".word"), 24);
-    fitPracticeText(currentCard.querySelector("#hiddef"), 19);
+    if (currentCard.classList.contains("typing-practice")) {
+        centerTypingCategory(currentCard);
+        centerTypingText(currentCard);
+        return;
+    }
+
+    const details = currentCard.querySelector('.practice-card-details[data-detail-count="1"]');
+    const answer = currentCard.querySelector("#hiddef:not(.hidden-definition)");
+    const revealImage = currentCard.querySelector(".reveal-btn img");
+    if (details?.querySelector(".practice-card-category") && (answer || revealImage)) {
+        // Measure the text itself so short and wrapped words have equal spacing.
+        const wordRange = document.createRange();
+        wordRange.selectNodeContents(currentCard.querySelector(".word"));
+        let lowerEdge;
+        if (answer) {
+            const answerRange = document.createRange();
+            answerRange.selectNodeContents(answer);
+            lowerEdge = answerRange.getBoundingClientRect().top;
+        } else {
+            const imageRect = revealImage.getBoundingClientRect();
+            // The 3000px Reveal asset has 798px of transparent padding above the bone.
+            lowerEdge = imageRect.top + imageRect.height * (798 / 3000);
+        }
+        const midpoint = (wordRange.getBoundingClientRect().bottom + lowerEdge) / 2;
+        const detailsRect = details.getBoundingClientRect();
+        const scale = detailsRect.height / details.offsetHeight;
+        if (scale > 0) {
+            const top = parseFloat(getComputedStyle(details).top);
+            details.style.top = `${top + (midpoint - (detailsRect.top + detailsRect.height / 2)) / scale}px`;
+        }
+    }
 }
 
-function fitCollectionText(element, maximumFontSize) {
+function reserveStudyWordLeafClearance(word) {
+    if (word) {
+        // Keep the word's lower edge fixed, reserving room below the leaf above it.
+        word.style.height = "";
+        word.style.transform = "";
+        const wordRect = word.getBoundingClientRect();
+        const leafRect = leafOnRedBoard.getBoundingClientRect();
+        if (word.clientHeight && wordRect.height && leafRect.width && leafRect.height) {
+            const scale = wordRect.height / word.clientHeight;
+            const clearance = Math.max(0, Math.ceil((leafRect.bottom - wordRect.top) / scale + 4));
+            if (clearance) {
+                word.style.height = `${Math.max(4, word.clientHeight - clearance)}px`;
+                word.style.transform = `translateY(${clearance}px)`;
+            }
+        }
+    }
+}
+
+function fitQuizWord() {
+    const word = scrollcards.querySelector(".quiz-panel:not(.quiz-results-panel) .quiz-question-slot > h2");
+    if (!word) return;
+    const slot = word.parentElement;
+    const details = slot?.querySelector(".quiz-card-details");
+    const pronunciation = details?.querySelector(".quiz-card-pronunciation");
+    const choices = details && slot.parentElement.querySelector(".quiz-choices");
+    if (details && choices && slot.offsetHeight) {
+        // Lay out the header above the existing answer grid. Its dimensions
+        // never enter flex layout, so toggling details cannot move the bones.
+        const slotRect = slot.getBoundingClientRect();
+        const scale = slotRect.height / slot.offsetHeight;
+        const boneTop = (choices.getBoundingClientRect().top - slotRect.top) / scale;
+        const wordHeight = 28;
+        const wordBottom = boneTop - 6 - 18;
+        const wordTop = wordBottom - wordHeight;
+        word.style.height = wordHeight + "px";
+        word.style.transform = "translateY(" + (wordTop + 9) + "px)";
+        details.style.top = wordBottom + 8 + "px";
+    } else {
+        reserveStudyWordLeafClearance(word);
+    }
+    word.style.fontSize = "";
+    const maximumFontSize = Math.floor(parseFloat(getComputedStyle(word).fontSize));
+    fitPracticeText(word, maximumFontSize, 4);
+    if (pronunciation) {
+        pronunciation.style.fontSize = Math.min(10, parseFloat(word.style.fontSize) * 0.65) + "px";
+    }
+}
+
+function fitSpacedRepetitionCard() {
+    const panel = scrollcards.querySelector(".spaced-panel");
+    if (!panel) return;
+
+    const word = panel.querySelector("h2");
+    reserveStudyWordLeafClearance(word);
+
+    const reveal = panel.querySelector(".spaced-reveal-btn");
+    const revealImage = reveal && !reveal.hidden ? reveal.querySelector("img") : null;
+    if (word && revealImage) {
+        const wordRect = word.getBoundingClientRect();
+        const imageRect = revealImage.getBoundingClientRect();
+        const scale = word.clientHeight ? wordRect.height / word.clientHeight : 0;
+        if (scale > 0 && imageRect.height > 0) {
+            // The bone starts 798px down its 3000px canvas. Reserve an 8px
+            // visible gap, including when the board is scaled on small screens.
+            const boneTop = imageRect.top + imageRect.height * (798 / 3000);
+            const availableHeight = Math.max(0, Math.floor((boneTop - wordRect.top) / scale - 8));
+            word.style.height = `${Math.min(word.clientHeight, availableHeight)}px`;
+        }
+    }
+
+    for (const element of [word, panel.querySelector(".spaced-answer")]) {
+        if (!element || element.hidden) continue;
+        // Start from the responsive CSS size so text can grow again after resizing.
+        element.style.fontSize = "";
+        const maximumFontSize = Math.floor(parseFloat(getComputedStyle(element).fontSize));
+        fitPracticeText(element, maximumFontSize, 4);
+    }
+    centerTypingCategory(panel);
+    centerTypingText(panel);
+}
+
+function fitCollectionText(element, maximumFontSize, minimumFontSize = 8) {
     if (!element) return;
 
-    const minimumFontSize = 8;
     let low = minimumFontSize;
     let high = maximumFontSize;
     let bestFit = minimumFontSize;
@@ -1000,13 +3204,155 @@ function fitCollectionCard(cardElement) {
     if (!cardElement) return;
     fitCollectionText(cardElement.querySelector(".note-card-word"), 19);
     fitCollectionText(cardElement.querySelector(".note-card-definition"), 16);
+    fitCollectionText(cardElement.querySelector(".note-card-sentence"), 14, 4);
 }
 
 // Re-measure after the web font swaps in so its final glyph widths are used.
 document.fonts?.addEventListener("loadingdone", () => {
+    fitCurrentPracticeCard();
     notesContainer.querySelectorAll(".note-card-details").forEach(fitCollectionCard);
+    fitSpacedRepetitionCard();
+    fitQuizWord();
+});
+window.addEventListener("resize", () => {
+    fitCurrentPracticeCard();
+    notesContainer.querySelectorAll(".note-card-details").forEach(fitCollectionCard);
+    fitSpacedRepetitionCard();
+    fitQuizWord();
+});
+leafOnRedBoard.addEventListener("load", () => {
+    fitSpacedRepetitionCard();
+    fitQuizWord();
 });
 
+
+function practiceSettingsMarkup(quizOnly = false) {
+    return `
+        <button type="button" class="settings-btn" aria-label="Open practice settings" aria-expanded="false" aria-controls="practiceSettingsPanel">
+            <img src="settingsbutton.png" alt="">
+        </button>
+        <div id="practiceSettingsPanel" class="practice-settings-panel" hidden>
+            <button type="button" class="practice-reverse-toggle" aria-label="Reverse cards" title="Reverse cards" data-practice-reverse aria-pressed="${practiceReverseSides}">
+                <span class="practice-toggle-track" aria-hidden="true"><span class="practice-toggle-knob"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" focusable="false"><path d="M4 7h16m-5-5 5 5-5 5M20 17H4m5-5-5 5 5 5"/></svg></span></span>
+            </button>
+            <button type="button" class="practice-symbol-toggle" title="Show pronunciation" aria-label="Show pronunciation" data-practice-setting="pronunciation" aria-pressed="${practiceShowPronunciation}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5zM15 8c3 2 3 6 0 8M18 5c5 4 5 10 0 14"/></svg></button>
+            <button type="button" class="practice-symbol-toggle" title="Show category" aria-label="Show category" data-practice-setting="category" aria-pressed="${practiceShowCategory}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M3 3h8l10 10-8 8L3 11V3z"/><circle cx="7.5" cy="7.5" r="1"/></svg></button>
+            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="Typing practice" aria-label="Typing practice" data-practice-setting="typing" aria-pressed="${!quizOnly && practiceTypingEnabled}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m4 0h1m4 0h1M6 12h1m4 0h1m4 0h1M7 15h10"/></svg></button>` : ""}
+            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="Quiz" aria-label="Quiz" data-practice-setting="quiz" aria-pressed="${quizOnly}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M8 3H4v18h16V3h-4M9 3h6v4H9zM8 11l1 1 2-2M14 11h3M8 16l1 1 2-2M14 16h3"/></svg></button>` : ""}
+            ${globalThis.practiceTimer?.settingsMarkup() || ""}
+        </div>`;
+}
+
+function addTypingPractice(container, card, revealed = false) {
+    if (!practiceTypingEnabled || !hasProStudyModes()) return;
+    container.classList.add("typing-practice");
+    const answerLabel = practiceReverseSides ? "word" : "definition";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "practice-typing-input";
+    input.placeholder = answerLabel;
+    input.setAttribute("aria-label", `Type the ${answerLabel}`);
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute("autocapitalize", "off");
+    input.spellcheck = false;
+    const reveal = container.querySelector(".reveal-btn, .spaced-reveal-btn");
+    reveal.setAttribute("aria-label", "Check answer");
+    reveal.title = "Check answer (Enter)";
+    reveal.disabled = !revealed;
+    const answerRow = document.createElement("div");
+    answerRow.className = "practice-typing-row";
+    const assessment = document.createElement("span");
+    assessment.className = "practice-typing-assessment";
+    assessment.hidden = !revealed;
+    assessment.setAttribute("role", "group");
+    assessment.setAttribute("aria-label", "Was your answer correct?");
+    const choices = [];
+    [["correct", "I got it right", "✓"], ["incorrect", "I got it wrong", "×"]].forEach(([result, label, symbol]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `practice-typing-result practice-typing-${result}`;
+        button.textContent = symbol;
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.setAttribute("aria-pressed", "false");
+        button.tabIndex = result === "correct" ? 0 : -1;
+        button.addEventListener("focus", () => {
+            choices.forEach(choice => {
+                choice.dataset.selected = String(choice === button);
+                choice.tabIndex = choice === button ? 0 : -1;
+            });
+        });
+        button.addEventListener("keydown", event => {
+            if (assessment.hidden || button.disabled || event.isComposing) return;
+            if (["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
+                event.preventDefault();
+                event.stopPropagation();
+                choices[event.key === "ArrowRight" || event.key === "End" ? 1 : 0].focus({preventScroll:true});
+            } else if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!event.repeat) button.click();
+            }
+        });
+        button.addEventListener("click", () => {
+            if (assessment.hidden || button.disabled) return;
+            container.dataset.typingResult = result;
+            choices.forEach(choice => {
+                choice.setAttribute("aria-pressed", String(choice === button));
+                choice.dataset.selected = String(choice === button);
+                choice.disabled = true;
+            });
+            updateQuizSpeech();
+            setTimeout(() => {
+                // Navigation or a settings change may have replaced this card.
+                if (!container.isConnected || scrollcards.classList.contains("scroll-cards") ||
+                    scrollcards.querySelector(".typing-practice") !== container) return;
+                if (scrollcards.classList.contains("spaced-repetition-mode")) {
+                    const rating = result === "correct" ? "good" : "again";
+                    container.querySelector(`[data-spaced-rating="${rating}"]`)?.click();
+                } else {
+                    moveToNextValidCard();
+                }
+                scrollcards.querySelector(".practice-typing-input:not([readonly])")?.focus({preventScroll:true});
+            }, 600);
+        });
+        choices.push(button);
+        assessment.append(button);
+    });
+    answerRow.dataset.revealed = String(revealed);
+    answerRow.append(input, reveal, assessment);
+    container.append(answerRow);
+    input.dataset.expectedAnswer = practiceReverseSides ? card.word : card.definition;
+    input.readOnly = revealed;
+    input.addEventListener("input", () => { reveal.disabled = !input.value.trim(); });
+    input.addEventListener("keydown", event => {
+        if (input.readOnly) return;
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            if (input.value.trim()) reveal.click();
+        }
+    });
+}
+
+function revealTypedAnswer(container) {
+    const input = container?.querySelector(".practice-typing-input");
+    if (!input) return true;
+    if (!input.value.trim()) {
+        input.focus();
+        return false;
+    }
+    input.readOnly = true;
+    const assessment = container.querySelector(".practice-typing-assessment");
+    assessment.hidden = false;
+    const normalize = value => String(value ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    const matches = normalize(input.value) === normalize(input.dataset.expectedAnswer);
+    const suggested = assessment.querySelector(matches ? ".practice-typing-correct" : ".practice-typing-incorrect");
+    suggested.dataset.selected = "true";
+    suggested.focus({preventScroll:true});
+    container.querySelector(".practice-typing-row").dataset.revealed = "true";
+    return true;
+}
 
 function renderstudyCards(cardId){
     scrollcards.innerHTML="";
@@ -1021,11 +3367,11 @@ function renderstudyCards(cardId){
     const practiceDetails = [];
 
     if (practiceShowPronunciation && String(card.pronunciation || "").trim()) {
-        practiceDetails.push(`<span>${card.pronunciation}</span>`);
+        practiceDetails.push('<span class="practice-card-pronunciation"></span>');
     }
 
     if (practiceShowCategory && String(card.category || "").trim()) {
-        practiceDetails.push(`<span>${normalizeCategory(card.category)}</span>`);
+        practiceDetails.push('<span class="practice-card-category"></span>');
     }
 
     const cardDiv=document.createElement("div");
@@ -1036,23 +3382,16 @@ function renderstudyCards(cardId){
         cardDiv.innerHTML=`
         <h2 class="word">${promptText}</h2>
         <h3 class="hidden-definition" id="hiddef">${answerText}</h3>
-        <button type="button" class="settings-btn" aria-label="Open practice settings" aria-expanded="false" aria-controls="practiceSettingsPanel">
-        <img src="settingsbutton.png" alt="">
-        </button>
-        <div id="practiceSettingsPanel" class="practice-settings-panel" hidden>
-            <h3>Study Settings</h3>
-            <button type="button" class="practice-reverse-toggle" data-practice-reverse aria-pressed="${practiceReverseSides}">
-                <span>Reverse cards</span>
-                <span class="practice-toggle-track" aria-hidden="true"><span class="practice-toggle-knob"></span></span>
-            </button>
-            <label><input type="checkbox" data-practice-setting="pronunciation" ${practiceShowPronunciation ? "checked" : ""}> Pronunciation</label>
-            <label><input type="checkbox" data-practice-setting="category" ${practiceShowCategory ? "checked" : ""}> Word category</label>
-        </div>
+        ${practiceSettingsMarkup()}
         <button type="button" class="reveal-btn" aria-label="Reveal ${answerLabel}">
-        <img src="revealbone.png" id="revealthiscard" alt="cross">
+        <span class="reveal-bone">
+            <img src="revealoptionbutton.png" id="revealthiscard" alt="">
+        </span>
         </button>
         ${practiceDetails.length ? `<div class="practice-card-details" data-detail-count="${practiceDetails.length}">${practiceDetails.join("")}</div>` : ""}
-        <button class="mastered-btn ${card.status === "mastered" ? "active-mastered" : ""}">
+        <button type="button" class="mastered-btn ${card.status === "mastered" ? "active-mastered" : ""}"
+            aria-label="${card.status === "mastered" ? "Mark as not mastered" : "Mark as mastered"}"
+            aria-pressed="${card.status === "mastered"}">
     <img
         src="${card.status === "mastered"
             ? "goldstar.png"
@@ -1066,10 +3405,23 @@ function renderstudyCards(cardId){
         <button type="button" class="previouscard-btn">
         <img src="spoon.png" id="prevspoon" alt="spoon">
 </button>`
+        const pronunciationText = cardDiv.querySelector(".practice-card-pronunciation");
+        if (pronunciationText) pronunciationText.textContent = card.pronunciation;
+        const categoryBadge = cardDiv.querySelector(".practice-card-category");
+        if (categoryBadge) {
+            const category = categoryList(card.category)[0] || "";
+            categoryBadge.textContent = categoryLabel(card.category);
+            categoryBadge.title = categoryBadge.textContent;
+            categoryBadge.dataset.category = ["noun", "verb", "adjective", "adverb", "other"].includes(category)
+                ? category : "other";
+        }
+        addTypingPractice(cardDiv, card);
         scrollcards.appendChild(cardDiv);
 
+        cardDiv.querySelector(".reveal-btn img").addEventListener("load", fitCurrentPracticeCard);
         requestAnimationFrame(fitCurrentPracticeCard);
         document.fonts?.ready.then(fitCurrentPracticeCard);
+        updateQuizSpeech();
 }
 
 function showPracticeCalendar() {
@@ -1102,6 +3454,22 @@ function showPracticeCalendar() {
     ketchupMeterContainer.classList.add("hidden-meter");
 }
 
+function refreshStudyCardSettings(currentCardId) {
+    const spacedAnswer = scrollcards.querySelector(".spaced-answer");
+    if (scrollcards.querySelector(".quiz-panel")) {
+        renderQuizQuestion();
+    } else if (spacedAnswer) {
+        renderSpacedRepetitionCard(!spacedAnswer.hidden);
+    } else if (currentCardId) {
+        renderstudyCards(currentCardId);
+    } else {
+        return;
+    }
+    const refreshedPanel = scrollcards.querySelector(".practice-settings-panel");
+    if (refreshedPanel) refreshedPanel.hidden = false;
+    scrollcards.querySelector(".settings-btn")?.setAttribute("aria-expanded", "true");
+}
+
 scrollcards.addEventListener("click", (e) => {
     const settingsBtn = e.target.closest(".settings-btn");
     const reverseToggle = e.target.closest("[data-practice-reverse]");
@@ -1118,12 +3486,7 @@ scrollcards.addEventListener("click", (e) => {
         practiceReverseSides = reverseToggle.getAttribute("aria-pressed") !== "true";
         const currentCardId = reverseToggle.closest(".current-scroll-card")?.dataset.cardId;
         saveCards();
-        if (!currentCardId) return;
-
-        renderstudyCards(currentCardId);
-        const refreshedPanel = scrollcards.querySelector(".practice-settings-panel");
-        if (refreshedPanel) refreshedPanel.hidden = false;
-        scrollcards.querySelector(".settings-btn")?.setAttribute("aria-expanded", "true");
+        refreshStudyCardSettings(currentCardId);
         return;
     }
 
@@ -1133,24 +3496,50 @@ scrollcards.addEventListener("click", (e) => {
     }
 });
 
-scrollcards.addEventListener("change", (event) => {
+scrollcards.addEventListener("click", (event) => {
     const setting = event.target.closest("[data-practice-setting]");
     if (!setting) return;
+    if (setting.dataset.practiceSetting === "quiz" || setting.dataset.practiceSetting === "typing") {
+        if (!hasProStudyModes()) return;
+        const mode = setting.dataset.practiceSetting;
+        const inQuiz = scrollcards.classList.contains("quiz-mode");
+        const selected = mode === "quiz" ? !inQuiz : inQuiz || !practiceTypingEnabled;
+        practiceTypingEnabled = mode === "typing" && selected;
+        saveCards();
+        if (mode === "quiz" && selected) {
+            globalThis.practiceQuizReturnMode = scrollcards.classList.contains("spaced-repetition-mode") ? "spaced-repetition" : "scrollcards";
+            startQuizSession();
+        } else if (inQuiz) {
+            if (globalThis.practiceQuizReturnMode === "spaced-repetition") startSpacedRepetitionSession();
+            else startPracticeSession();
+        } else {
+            const currentCardId = setting.closest(".current-scroll-card")?.dataset.cardId;
+            refreshStudyCardSettings(currentCardId);
+        }
+        const panel = scrollcards.querySelector(".practice-settings-panel");
+        if (panel) panel.hidden = false;
+        scrollcards.querySelector(".settings-btn")?.setAttribute("aria-expanded", "true");
+        scrollcards.querySelector('[data-practice-setting="' + mode + '"]')?.focus({preventScroll:true});
+        return;
+    }
+    const selected = setting.getAttribute("aria-pressed") !== "true";
+    setting.setAttribute("aria-pressed", String(selected));
+    if (setting.dataset.practiceSetting === "clock-visible") {
+        practiceShowTimer = selected;
+        globalThis.practiceTimer?.setVisible(practiceShowTimer);
+        saveCards();
+        return;
+    }
 
     if (setting.dataset.practiceSetting === "pronunciation") {
-        practiceShowPronunciation = setting.checked;
+        practiceShowPronunciation = selected;
     } else if (setting.dataset.practiceSetting === "category") {
-        practiceShowCategory = setting.checked;
+        practiceShowCategory = selected;
     }
 
     const currentCardId = setting.closest(".current-scroll-card")?.dataset.cardId;
     saveCards();
-    if (!currentCardId) return;
-
-    renderstudyCards(currentCardId);
-    const refreshedPanel = scrollcards.querySelector(".practice-settings-panel");
-    if (refreshedPanel) refreshedPanel.hidden = false;
-    scrollcards.querySelector(".settings-btn")?.setAttribute("aria-expanded", "true");
+    refreshStudyCardSettings(currentCardId);
 });
 
 scrollcards.addEventListener("click", (e) => {
@@ -1178,9 +3567,10 @@ scrollcards.addEventListener("click", (e) => {
 scrollcards.addEventListener("click",(e)=>{
     const revealBtn=e.target.closest(".reveal-btn");
   if (revealBtn){
-     console.log("Reveal button clicked");
    const scrollc=e.target.closest(".current-scroll-card");
    const def= scrollc.querySelector(".hidden-definition");
+   if (!def || masteryPlaying || achievementPlaying) return;
+   if (!revealTypedAnswer(scrollc)) return;
    const revealRect = revealBtn.getBoundingClientRect();
 
    def.classList.remove("hidden-definition");
@@ -1188,17 +3578,25 @@ scrollcards.addEventListener("click",(e)=>{
    fitCurrentPracticeCard();
 
    const answerRect = def.getBoundingClientRect();
-   const moveX = revealRect.left + revealRect.width / 2 - (answerRect.left + answerRect.width / 2);
-   const moveY = revealRect.top + revealRect.height / 2 - (answerRect.top + answerRect.height / 2);
+   const moveX = scrollc.classList.contains("typing-practice") ? 0 : revealRect.left + revealRect.width / 2 - (answerRect.left + answerRect.width / 2);
+   const moveY = scrollc.classList.contains("typing-practice") ? 0 : revealRect.top + revealRect.height / 2 - (answerRect.top + answerRect.height / 2);
    def.style.transform = `translate(${moveX}px, ${moveY}px)`;
    revealBtn.style.display="none";
+   fitCurrentPracticeCard();
 
        // 🎯 SESSION PROGRESS LOGIC
-    sessionProgress += 1;
-    tomatoes += 1;
+    if (countCurrentPracticeReveal) {
+        countCurrentPracticeReveal = false;
+        if (sessionGoalMode === "study") sessionProgress += 1;
+        tomatoes += 1;
+        lastStudiedAt = Date.now();
+        globalThis.SnackChallenges?.recordReview(snackChallenges, getLocalDateKey(new Date()));
+        inactivityDogMoodDay = 0;
+        inactivityDogMoodActive = false;
 
-    saveSession();
-    updateMeter();
+        saveSession();
+        updateMeter();
+    }
 }
 })
 
@@ -1211,8 +3609,47 @@ scrollcards.addEventListener("click", (e) => {
 
 
 document.addEventListener("keydown", (e) => {
+    if (masteryPlaying || achievementPlaying) return;
+    if (e.target.closest?.("input, textarea, [contenteditable='true']")) return;
     if (scrollcards.classList.contains("scroll-cards")) return;
-    if (cardTransitionRunning) return;
+
+    if (scrollcards.classList.contains("quiz-mode")) {
+        const choices = [...scrollcards.querySelectorAll("[data-quiz-answer]:not(:disabled)")];
+        if (!choices.length) {
+            if (e.code === "ArrowRight") {
+                e.preventDefault();
+                scrollcards.querySelector("[data-quiz-next]:not(:disabled)")?.click();
+            } else if (e.code === "ArrowLeft") {
+                e.preventDefault();
+                scrollcards.querySelector("[data-quiz-back]:not(:disabled)")?.click();
+            }
+            return;
+        }
+
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.code)) {
+            e.preventDefault();
+            const currentIndex = choices.indexOf(document.activeElement);
+            let nextIndex = currentIndex;
+
+            if (currentIndex === -1) nextIndex = e.code === "ArrowLeft" || e.code === "ArrowUp" ? choices.length - 1 : 0;
+            else if (e.code === "ArrowRight") nextIndex = (currentIndex + 1) % choices.length;
+            else if (e.code === "ArrowLeft") nextIndex = (currentIndex - 1 + choices.length) % choices.length;
+            else if (e.code === "ArrowDown") nextIndex = (currentIndex + 2) % choices.length;
+            else if (e.code === "ArrowUp") nextIndex = (currentIndex - 2 + choices.length) % choices.length;
+
+            choices[nextIndex].focus();
+            return;
+        }
+
+        if (e.code === "Space") {
+            const focusedChoice = document.activeElement.closest?.("[data-quiz-answer]");
+            if (focusedChoice) {
+                e.preventDefault();
+                focusedChoice.click();
+            }
+        }
+        return;
+    }
 
     // only allow controls in study mode
     // 👉 SPACE = reveal
@@ -1243,41 +3680,80 @@ scrollcards.addEventListener("click",(e)=>{
 scrollcards.addEventListener("click", (e) => {
     const btn = e.target.closest(".mastered-btn");
     if (!btn) return;
+    if (achievementPlaying) return;
 
-    const cardId = studyQueue[historyIndex];
+    const cardId = btn.closest(".current-scroll-card")?.dataset.cardId;
     const card = cards.find(c => c.id === cardId);
     if (!card) return;
+
+    if (card.status === "mastered") {
+        const restoredIndex = masteryPlaying && cardId === masteryCardId
+            ? Math.min(Math.max(masteryQueueIndex, 0), studyQueue.length)
+            : Math.min(Math.max(historyIndex, 0), studyQueue.length);
+
+        hideMasteredAnimation();
+        card.status = "new";
+        if (!studyQueue.includes(cardId)) studyQueue.splice(restoredIndex, 0, cardId);
+        historyIndex = studyQueue.indexOf(cardId);
+        saveCards();
+        renderstudyCards(cardId);
+        renderCards(masterFilter.value);
+        return;
+    }
+
+    if (masteryPlaying) return;
 
     card.status = "mastered";
     btn.innerHTML = `
         <img src="goldstar.png" class="master-scrollcardstar-img" alt="mastery star">
     `;
     btn.classList.add("active-mastered");
+    btn.setAttribute("aria-label", "Mark as not mastered");
+    btn.setAttribute("aria-pressed", "true");
     saveCards();
 
+    masteryCardId = cardId;
+    masteryQueueIndex = historyIndex;
     studyQueue = studyQueue.filter(id => id !== cardId);
     if (historyIndex >= studyQueue.length) {
         historyIndex = studyQueue.length - 1;
     }
 
+    playMasteredAnimation(() => {
     if (studyQueue.length === 0) {
         scrollcards.innerHTML = "<p>🎉 Session complete!</p>";
-        resetMeter();
+        if (sessionGoalMode === "study") resetMeter();
         renderCards(masterFilter.value);
         return;
     }
 
-    setTimeout(() => {
-        renderstudyCards(studyQueue[historyIndex]);
+        const nextCardId = studyQueue[historyIndex];
+        practiceHistory = practiceHistory.slice(0, practiceHistoryIndex + 1);
+        practiceHistory.push(nextCardId);
+        practiceHistoryIndex = practiceHistory.length - 1;
+        countCurrentPracticeReveal = false;
+        renderstudyCards(nextCardId);
         updateDog();
-    }, 400);
+    });
     renderCards(masterFilter.value);
 });
 
   
 function moveToNextValidCard() {
+    if (masteryPlaying) return;
     if (achievementPlaying) return;
-    if (cardTransitionRunning) return;
+
+    while (practiceHistoryIndex + 1 < practiceHistory.length) {
+        practiceHistoryIndex += 1;
+        const cardId = practiceHistory[practiceHistoryIndex];
+        if (!cards.some(card => card.id === cardId && matchesPracticeFilter(card))) continue;
+        const queueIndex = studyQueue.indexOf(cardId);
+        if (queueIndex >= 0) historyIndex = queueIndex;
+        countCurrentPracticeReveal = true;
+        renderstudyCards(cardId);
+        updateDog();
+        return;
+    }
 
     const previousCardId = studyQueue[historyIndex];
     let i = historyIndex + 1;
@@ -1286,27 +3762,23 @@ function moveToNextValidCard() {
         const card = cards.find(c => c.id === studyQueue[i]);
 
         // skip deleted or invalid
-        if (card) break;
+        if (matchesPracticeFilter(card)) break;
 
         i++;
     }
 
     if (i < studyQueue.length) {
         historyIndex = i;
+        practiceHistory.push(studyQueue[historyIndex]);
+        practiceHistoryIndex = practiceHistory.length - 1;
+        countCurrentPracticeReveal = true;
         renderstudyCards(studyQueue[historyIndex]);
         updateDog();
-        playTomatoShake();
    } else {
 
-    // reshuffle ONLY non-mastered cards
+    // Keep the selected session filter when reshuffling.
     studyQueue = shuffle(
-        cards
-            .filter(c =>
-                c.language === currentLanguage &&
-                c.set === currentSet &&
-                !c.hidden &&
-                c.status !== "mastered"
-            )
+        studyCardsInCurrentSet()
             .map(c => c.id)
     );
 
@@ -1318,54 +3790,58 @@ function moveToNextValidCard() {
 
     // if everything is mastered
     if (studyQueue.length === 0) {
-        scrollcards.innerHTML = "<p>🎉 All cards mastered!</p>";
-        resetMeter();
+        showNoStudyCards();
+        if (sessionGoalMode === "study") resetMeter();
         return;
     }
 
     // restart from beginning
     historyIndex = 0;
+    practiceHistory.push(studyQueue[historyIndex]);
+    practiceHistoryIndex = practiceHistory.length - 1;
+    countCurrentPracticeReveal = true;
     renderstudyCards(studyQueue[historyIndex]);
     updateDog();
-    playTomatoShake();
 }
-}
-
-function playTomatoShake() {
-    cardTransitionRunning = true;
-    redBoard.classList.remove("tomato-shake");
-    void redBoard.offsetWidth;
-    redBoard.classList.add("tomato-shake");
-
-    window.setTimeout(() => {
-        redBoard.classList.remove("tomato-shake");
-        cardTransitionRunning = false;
-    }, 450);
 }
 
 function moveToPreviousValidCard() {
+    if (masteryPlaying) return;
     if (achievementPlaying) return;
-    if (cardTransitionRunning) return;
 
-    let i = historyIndex - 1;
+    let i = practiceHistoryIndex - 1;
 
     while (i >= 0) {
-        const card = cards.find(c => c.id === studyQueue[i]);
-        if (card) break;
+        const card = cards.find(c => c.id === practiceHistory[i]);
+        if (matchesPracticeFilter(card)) break;
         i--;
     }
 
     if (i >= 0) {
-        historyIndex = i;
-        renderstudyCards(studyQueue[historyIndex]);
+        practiceHistoryIndex = i;
+        const cardId = practiceHistory[i];
+        const queueIndex = studyQueue.indexOf(cardId);
+        if (queueIndex >= 0) historyIndex = queueIndex;
+        countCurrentPracticeReveal = false;
+        renderstudyCards(cardId);
         subtractDog();
     }
 }
 
 function updateMeter() {
+    if (sessionGoalMode === "master") sessionProgress = sessionMasteredCards.size;
     const percent = Math.min((sessionProgress / sessionGoal) * 100, 100);
+    const labelEdge = `calc(${percent}% + ${2.5 - percent / 100 * 5}px)`;
+    tomatoText.style.backgroundImage = `linear-gradient(to right, #F7E4AA ${labelEdge}, #DB6B5C ${labelEdge})`;
 
     document.getElementById("tomatoFill").style.width = percent + "%";
+    document.getElementById("revealProgressTomato").style.left =
+        `clamp(12px, ${percent}%, calc(100% - 12px))`;
+    const meter = document.getElementById("tomatoMeter");
+    meter.setAttribute("aria-valuemax", String(sessionGoal));
+    meter.setAttribute("aria-valuenow", String(Math.min(sessionProgress, sessionGoal)));
+    meter.setAttribute("aria-label", `Cards ${sessionGoalMode === "master" ? "mastered" : "studied"}`);
+    tomatoText.title = `Goal: ${sessionGoalMode} ${sessionGoal} cards. Click to change.`;
 
     document.getElementById("tomatoText").textContent =
         `${sessionProgress} / ${sessionGoal}`;
@@ -1377,12 +3853,18 @@ function updateMeter() {
 
 function resetMeter() {
     sessionProgress = 0;
+    sessionMasteredCards.clear();
+    tomatoText.style.removeProperty("background-image");
 
     const fill = document.getElementById("tomatoFill");
     fill.style.width = "0%";
-    fill.style.background =
-        "linear-gradient(to right, #F7B6B2, #F3A08F, #E98578)";
+    fill.style.removeProperty("background");
     fill.style.boxShadow = "none";
+    document.getElementById("revealProgressTomato").style.left =
+        "clamp(12px, 0%, calc(100% - 12px))";
+    const meter = document.getElementById("tomatoMeter");
+    meter.setAttribute("aria-valuemax", String(sessionGoal));
+    meter.setAttribute("aria-valuenow", "0");
 
     document.getElementById("tomatoText").textContent =
         `0 / ${sessionGoal}`;
@@ -1398,8 +3880,7 @@ function meterComplete() {
     const fill = document.getElementById("tomatoFill");
 
     // little completion glow
-    fill.style.background =
-         "linear-gradient(to right, #F7B6B2, #F3A08F, #E98578)"
+    fill.style.removeProperty("background");
 
     fill.style.boxShadow = "0 0 12px #ff4d4d";
 
@@ -1408,7 +3889,7 @@ function meterComplete() {
     ketchupMeterContainer.classList.add("hidden-meter");
     currentDogIndex = 0;
     setDogFrame(currentDogIndex);
-    achievementGif.src = `achievedit.gif?play=${Date.now()}`;
+    achievementGif.src = `rainingtomatoes.gif?play=${Date.now()}`;
     goalAchievement.hidden = false;
 
 }
@@ -1444,11 +3925,130 @@ returnToOptionsBtn.addEventListener("click", () => {
     hideGoalAchievement();
     resetMeter();
     backbtn4.click();
+    showOptionsPage(hasProStudyModes() ? 1 : 0);
 });
 
-function renderCards(filterCategory="all"){
+function getSpacedReviewProgress(pool, schedule, now = Date.now()) {
+    let newCards = 0;
+    let due = 0;
+    let scheduled = 0;
+    let nextDue = null;
+    for (const card of pool) {
+        const dueAt = Number(schedule[card.id]?.dueAt);
+        if (!Number.isFinite(dueAt) || dueAt <= 0) newCards += 1;
+        else if (dueAt <= now) due += 1;
+        else {
+            scheduled += 1;
+            nextDue = nextDue === null ? dueAt : Math.min(nextDue, dueAt);
+        }
+    }
+    return { total:pool.length, reviewed:due + scheduled, newCards, due, scheduled, nextDue };
+}
+
+function renderSpacedProgress() {
+    scrollcards.innerHTML = "";
+    const stats = getSpacedReviewProgress(studyCardsInCurrentSet(), spacedRepetitionSchedule);
+    if (!stats.total) {
+        showNoStudyCards();
+        return;
+    }
+    const panel = document.createElement("section");
+    panel.className = "review-progress";
+    panel.setAttribute("aria-label", "Spaced repetition progress for this set");
+    panel.innerHTML = `
+        <div class="review-progress-counts">
+            <button type="button" class="review-progress-stat" data-spaced-new aria-label="Study new cards (${stats.newCards} new)" ${stats.newCards ? "" : "disabled"}><span class="review-progress-label">New</span><img src="newimage.png" alt=""><strong>${stats.newCards}</strong></button>
+            <button type="button" class="review-progress-stat" aria-label="Review available cards (${stats.due} due now)" ${stats.newCards + stats.due ? "" : "disabled"}><span class="review-progress-label">Due now</span><img src="duenowimage.png" alt=""><strong>${stats.due}</strong></button>
+            <span><span class="review-progress-label">Scheduled</span><img src="scheduledimage.png" alt=""><strong>${stats.scheduled}</strong></span>
+        </div>`;
+    if (stats.nextDue !== null) {
+        const next = document.createElement("p");
+        next.className = "review-next-due";
+        next.textContent = `Next review: ${new Date(stats.nextDue).toLocaleString([], { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" })}`;
+        panel.appendChild(next);
+    }
+    panel.querySelectorAll(".review-progress-stat").forEach(button => {
+        button.addEventListener("click", () => beginSpacedReview(button.hasAttribute("data-spaced-new")));
+    });
+    scrollcards.appendChild(panel);
+}
+
+function collectionEmptyMessage() {
+    return cardsInCurrentSet().length === 0
+        ? "No cards created yet."
+        : "no matching cards found ...";
+}
+
+function renderCollectionSentence(element, sentence, terms) {
+    element.textContent = "";
+    const uniqueTerms = (Array.isArray(terms) ? terms : [terms])
+        .map(term => String(term || "").trim())
+        .filter((term, index, allTerms) => term &&
+            allTerms.findIndex(candidate => candidate.toLocaleLowerCase() === term.toLocaleLowerCase()) === index)
+        .sort((first, second) => second.length - first.length);
+    if (!uniqueTerms.length) {
+        element.textContent = sentence;
+        return;
+    }
+
+    const alternatives = uniqueTerms
+        .map(term => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("|");
+    const matches = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alternatives})(?![\\p{L}\\p{N}_])`, "giu");
+    let offset = 0;
+    for (const match of sentence.matchAll(matches)) {
+        element.append(document.createTextNode(sentence.slice(offset, match.index)));
+        const emphasis = document.createElement("mark");
+        emphasis.className = "tomato-sentence-match";
+        emphasis.textContent = match[0];
+        element.append(emphasis);
+        offset = match.index + match[0].length;
+    }
+    element.append(document.createTextNode(sentence.slice(offset)));
+}
+
+function renderTableSentence(element, sentence, terms) {
+    element.textContent = "";
+    const uniqueTerms = terms
+        .map(term => String(term || "").trim())
+        .filter((term, index, allTerms) => term &&
+            allTerms.findIndex(candidate => candidate.toLocaleLowerCase() === term.toLocaleLowerCase()) === index)
+        .sort((first, second) => second.length - first.length);
+
+    if (!uniqueTerms.length || !sentence) {
+        element.textContent = sentence;
+        return;
+    }
+
+    const alternatives = uniqueTerms
+        .map(term => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("|");
+    const matches = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alternatives})(?![\\p{L}\\p{N}_])`, "giu");
+    let offset = 0;
+
+    for (const match of sentence.matchAll(matches)) {
+        element.append(document.createTextNode(sentence.slice(offset, match.index)));
+        const highlight = document.createElement("mark");
+        highlight.className = "table-sentence-match";
+        highlight.textContent = match[0];
+        element.append(highlight);
+        offset = match.index + match[0].length;
+    }
+    element.append(document.createTextNode(sentence.slice(offset)));
+}
+
+function renderCards(filterCategory="all", { preserveTableScroll = false } = {}){
     if (!currentLanguage) return;
+    const previousTableWrap = preserveTableScroll && collectionView === "table"
+        ? notesContainer.querySelector(".collection-table-wrap") : null;
+    const tableScroll = previousTableWrap ? {
+        top: previousTableWrap.scrollTop,
+        left: previousTableWrap.scrollLeft,
+        containerTop: notesContainer.scrollTop,
+        containerLeft: notesContainer.scrollLeft
+    } : null;
     const searchValue = searchBar.value.trim().toLowerCase();
+    searchBar.placeholder = collectionView === "calendar" ? "search date: MM/DD/YY" : "Search...";
     notesContainer.innerHTML="";
     notesContainer.classList.toggle("table-view", collectionView === "table");
     notesContainer.classList.toggle("calendar-view", collectionView === "calendar");
@@ -1460,15 +4060,15 @@ function renderCards(filterCategory="all"){
 
     const matchingCards = cards.filter((card) => {
         const isInSelectedPlace =
-            card.language === currentLanguage &&
-            card.set === currentSet &&
+            card.languageId === currentLanguage &&
+            card.setId === currentSet &&
             !card.hidden;
 
         const matchesCategory =
             filterCategory === "all" ||
             (filterCategory === "mastered"
                 ? card.status === "mastered"
-                : normalizeCategory(card.category) === filterCategory);
+                : categoryList(card.category).includes(filterCategory));
 
         const matchesSearch =
             (card.word || "").toLowerCase().includes(searchValue) ||
@@ -1480,11 +4080,18 @@ function renderCards(filterCategory="all"){
 
     if (collectionView === "table") {
         renderCardsTable(matchingCards);
+        if (tableScroll) {
+            const tableWrap = notesContainer.querySelector(".collection-table-wrap");
+            tableWrap.scrollTop = tableScroll.top;
+            tableWrap.scrollLeft = tableScroll.left;
+            notesContainer.scrollTop = tableScroll.containerTop;
+            notesContainer.scrollLeft = tableScroll.containerLeft;
+        }
         return;
     }
 
     if (matchingCards.length === 0) {
-        notesContainer.innerHTML = "<p class=\"no-matching-cards\">no matching cards found ...</p>";
+        notesContainer.innerHTML = `<p class="no-matching-cards">${collectionEmptyMessage()}</p>`;
         return;
     }
 
@@ -1493,37 +4100,141 @@ function renderCards(filterCategory="all"){
          cardElement.className ="note-card-details";
          cardElement.dataset.id=card.id;
          cardElement.innerHTML=`
-          <div class="note-card-text">
-            <h3 class="note-card-word">${card.word}</h3>
-            <p class="note-card-definition">${card.definition}</p>
-          </div>
+          <button type="button" class="note-card-flip" aria-pressed="false">
+            <span class="note-card-face note-card-front">
+              <span class="note-card-text">
+                <span class="note-card-word"></span>
+                <span class="note-card-definition"></span>
+              </span>
+            </span>
+            <span class="note-card-face note-card-back" aria-hidden="true">
+              <span class="note-card-text"><span class="note-card-sentence"></span></span>
+            </span>
+          </button>
          <button class="master-toggle-btn ${card.status === "mastered" ? "active-mastered" : ""}">
          <img src="${card.status === "mastered" ? "goldstar.png" : "pinkstar.png"}" class="master-star-img" alt="mastery star">
         </button>
            <button type="button" class="delete-btn">
            <img src="deleteleaf.png" id="deletethiscard" alt="tomatostem">
            </button>
-           <select value="filterSelect" id="filter-group" class="filter-select">
-            <option value="noun">noun</option>
-            <option value="verb">verb</option>
-            <option value="adjective">adjective</option>
-            <option value="adverb">adverb</option>
-            <option value="other">other</option>
-            </select>
-             </div>`
+           <div class="tomato-category-dropdown">
+             <button type="button" class="filter-select" aria-haspopup="menu" aria-expanded="false"></button>
+             <div class="tomato-category-menu" role="menu" aria-label="Category" hidden></div>
+           </div>
+             `;
+
+           const flipButton = cardElement.querySelector(".note-card-flip");
+           const front = cardElement.querySelector(".note-card-front");
+           const back = cardElement.querySelector(".note-card-back");
+           const sentence = card.sentence || "No sentence added yet.";
+           cardElement.querySelector(".note-card-word").textContent = card.word;
+           cardElement.querySelector(".note-card-definition").textContent = card.definition;
+           renderCollectionSentence(
+               cardElement.querySelector(".note-card-sentence"),
+               sentence,
+               card.sentence ? [card.word, card.definition] : []
+           );
+           flipButton.setAttribute("aria-label", `${card.word}: ${card.definition}. Show sentence`);
+           flipButton.addEventListener("click", () => {
+               const flipped = flipButton.classList.toggle("is-flipped");
+               flipButton.setAttribute("aria-pressed", String(flipped));
+               front.setAttribute("aria-hidden", String(flipped));
+               back.setAttribute("aria-hidden", String(!flipped));
+               flipButton.setAttribute("aria-label", flipped
+                   ? `${sentence} Show word and definition`
+                   : `${card.word}: ${card.definition}. Show sentence`);
+           });
         
            const select=cardElement.querySelector(".filter-select");
-           select.value = normalizeCategory(card.category);
-           select.addEventListener("change",()=>{
-            card.category = normalizeCategory(select.value);
-            saveCards()
-            renderCards(masterFilter.value);
-            
+           const dropdown = cardElement.querySelector(".tomato-category-dropdown");
+           const menu = cardElement.querySelector(".tomato-category-menu");
+           const currentCategory = categoryLabel(card.category);
+           select.textContent = currentCategory;
+           select.dataset.category = currentCategory;
+           select.style.setProperty("--category-bg", getCategoryColor(categoryList(card.category)[0] || ""));
+           select.title = currentCategory;
+           select.setAttribute("aria-label", `Change category for ${card.word}`);
+           const closeMenu = () => {
+               menu.hidden = true;
+               select.setAttribute("aria-expanded", "false");
+           };
+           [...new Set([...categories, ...categoryList(card.category), ""])].forEach(category => {
+               const option = document.createElement("button");
+               option.type = "button";
+               option.textContent = category;
+               if (!category) option.setAttribute("aria-label", "Clear category");
+               option.dataset.category = category;
+               option.style.setProperty("--category-bg", getCategoryColor(category));
+               option.setAttribute("role", "menuitemcheckbox");
+               option.setAttribute("aria-checked", String(categoryList(card.category).includes(category)));
+               option.addEventListener("click", () => {
+                   const result = toggleCategoryValue(card.category, category);
+                   if (result.error) { showLimitMessage(result.error); return; }
+                   card.category = result.value;
+                   select.textContent = categoryLabel(card.category);
+                   select.title = select.textContent;
+                   select.dataset.category = categoryList(card.category)[0] || "";
+                   select.style.setProperty("--category-bg", getCategoryColor(category));
+                   menu.querySelectorAll("button").forEach(item => item.setAttribute("aria-checked", String(categoryList(card.category).includes(item.dataset.category))));
+                   closeMenu();
+                   select.focus();
+                   saveCards();
+                   if (masterFilter.value !== "all") renderCards(masterFilter.value);
+               });
+               menu.appendChild(option);
+           });
+           const openMenu = () => {
+               menu.hidden = false;
+               select.setAttribute("aria-expanded", "true");
+               (menu.querySelector('[aria-checked="true"]') || menu.querySelector('button'))?.focus();
+           };
+           select.addEventListener("click", () => {
+               if (menu.hidden) openMenu();
+               else closeMenu();
+           });
+           dropdown.addEventListener("focusout", event => {
+               if (!dropdown.contains(event.relatedTarget)) closeMenu();
+           });
+           dropdown.addEventListener("keydown", event => {
+               if (event.key === "Escape") {
+                   closeMenu();
+                   select.focus();
+                   event.preventDefault();
+               } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+                   event.preventDefault();
+                   if (menu.hidden) { openMenu(); return; }
+                   const options = [...menu.querySelectorAll("button")];
+                   const index = options.indexOf(document.activeElement);
+                   const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1
+                       : (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+                   options[next].focus();
+               }
            });
              notesContainer.appendChild(cardElement);
              fitCollectionCard(cardElement);
         });
 
+}
+
+let collectionCalendarSearchDate = null;
+
+function searchCollectionDate(value) {
+    collectionCalendarSearchDate = null;
+    const text = value.trim();
+    const match = text.match(/^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/)
+        || text.match(/^(\d{2})(\d{2})(\d{2}|\d{4})$/);
+    if (!match) return false;
+    const month = Number(match[1]);
+    const day = Number(match[2]);
+    const year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
+    const date = new Date(year, month - 1, day);
+    if (year < 2026 || year > 9999 || date.getFullYear() !== year
+        || date.getMonth() !== month - 1 || date.getDate() !== day) return false;
+    collectionCalendarMonth = month - 1;
+    collectionCalendarYear = year;
+    collectionCalendarShowingMonths = false;
+    collectionCalendarSearchDate = getLocalDateKey(date);
+    return true;
 }
 
 const collectionMonths = [
@@ -1541,55 +4252,86 @@ const collectionMonths = [
     ["December", "December.png"]
 ];
 
-function renderCollectionCalendar() {
-    const year = new Date().getFullYear();
-
-    if (collectionCalendarMonth === null) {
-        notesContainer.innerHTML = `
-            <section class="collection-calendar-months" aria-labelledby="collectionCalendarTitle">
-                <h2 id="collectionCalendarTitle" class="collection-calendar-title">Consistency Calendar <span>${year}</span></h2>
-                <div class="collection-month-grid">
-                    ${collectionMonths.map(([month, image], index) => `
-                        <button class="collection-month-btn" type="button" data-collection-month="${index}" aria-label="Open ${month} ${year}">
-                            <img src="${image}" alt="">
-                            <span class="collection-month-number" aria-hidden="true">${index + 1}</span>
-                        </button>
-                    `).join("")}
+function renderCollectionMonthPicker() {
+    const year = collectionCalendarYear;
+    const lastYear = Math.max(new Date().getFullYear() + 10, year);
+    const availableYears = Array.from({ length:lastYear - 2026 + 1 }, (_, index) => 2026 + index);
+    notesContainer.innerHTML = `
+        <section class="collection-hotdog-months" aria-label="Choose a calendar month">
+            <div class="collection-hotdog-box">
+                <div class="collection-hotdog-rack">
+                    <div class="collection-hotdog-group">
+                    ${collectionMonths.map(([month], index) => {
+                        const row = Math.floor(index / 4);
+                        const column = index % 4;
+                        const left = [23.3, 16.4, 10.8][row] + column * 17.7;
+                        const top = [9.6, 21.8, 34.2][row];
+                        const lift = [40, 62, 84][row];
+                        return `<button type="button" class="collection-hotdog-month" data-calendar-month="${index}" style="--hotdog-left:${left}%;--hotdog-top:${top}%;--hotdog-layer:${row + 1};--hotdog-lift:-${lift}%" aria-label="View ${month} ${year}" title="${month}">
+                            <img src="realmonthhotdog.png" alt="" draggable="false">
+                            <span class="collection-hotdog-month-name" aria-hidden="true">${month}</span>
+                        </button>`;
+                    }).join("")}
+                    </div>
                 </div>
-            </section>
-        `;
+                <img class="collection-hotdog-box-front" src="hotdogbox.png" alt="" draggable="false">
+                <div class="collection-hotdog-box-label">
+                    <img src="hotdogboxlabel.png" alt="" draggable="false">
+                    <select class="collection-calendar-year-select collection-hotdog-year" aria-label="Choose calendar year">
+                        ${availableYears.map(value => `<option value="${value}"${value === year ? " selected" : ""}>${value}</option>`).join("")}
+                    </select>
+                </div>
+            </div>
+        </section>`;
+}
+
+function renderCollectionCalendar() {
+    const today = new Date();
+    collectionCalendarMonth ??= today.getMonth();
+    collectionCalendarYear ??= today.getFullYear();
+    if (collectionCalendarShowingMonths) {
+        renderCollectionMonthPicker();
         return;
     }
+    const year = collectionCalendarYear;
 
     const monthIndex = collectionCalendarMonth;
     const monthName = collectionMonths[monthIndex][0];
     const firstWeekday = new Date(year, monthIndex, 1).getDay();
     const numberOfDays = new Date(year, monthIndex + 1, 0).getDate();
+    const numberOfWeeks = Math.ceil((firstWeekday + numberOfDays) / 7);
     const blankDays = Array.from({ length: firstWeekday }, () => "<span class=\"collection-calendar-blank\" aria-hidden=\"true\"></span>").join("");
     const dayNumbers = Array.from({ length: numberOfDays }, (_, index) => {
         const day = index + 1;
         const dateKey = getLocalDateKey(new Date(year, monthIndex, day));
         const goalWasReached = goalCompletionDates.includes(dateKey);
+        const searchMatch = collectionCalendarSearchDate === dateKey
+            ? ' data-date-search-match="true" aria-current="date"' : "";
 
         if (goalWasReached) {
             return `
-                <span class="collection-calendar-day earned-tomato" aria-label="${monthName} ${day}: daily goal achieved" title="Daily goal achieved">
+                <span class="collection-calendar-day earned-tomato"${searchMatch} aria-label="${monthName} ${day}: daily goal achieved" title="Daily goal achieved">
                     <img src="tomato.PNG" alt="">
                     <span class="visually-hidden">${day}</span>
                 </span>
             `;
         }
 
-        return `<span class="collection-calendar-day">${day}</span>`;
+        return `<span class="collection-calendar-day"${searchMatch}>${day}</span>`;
     }).join("");
 
     notesContainer.innerHTML = `
         <section class="collection-calendar-detail" aria-labelledby="selectedCollectionMonth">
-            <button class="collection-calendar-back" type="button" aria-label="Back to all months">&larr; Months</button>
+            <button type="button" class="collection-calendar-back" data-calendar-months>All months</button>
             <div class="collection-calendar-art">
-                <img src="calendar.png" alt="">
-                <h2 id="selectedCollectionMonth">${monthName}</h2>
-                <div class="collection-calendar-days">
+                <img src="breadsleeping.png" alt="">
+                <h2 id="selectedCollectionMonth" class="collection-calendar-month-title" tabindex="-1" aria-live="polite">${monthName} ${year}</h2>
+                <button class="collection-calendar-nav collection-calendar-prev" type="button" data-calendar-step="-1" aria-label="Previous month"><img src="leftcalendarbutton.png" alt=""></button>
+                <div class="collection-calendar-weekdays">
+                    ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(day => `<span aria-label="${day}" title="${day}">${day[0]}</span>`).join("")}
+                </div>
+                <button class="collection-calendar-nav collection-calendar-next" type="button" data-calendar-step="1" aria-label="Next month"><img src="rightcalendarbutton.png" alt=""></button>
+                <div class="collection-calendar-days" style="--calendar-weeks:${numberOfWeeks}">
                     ${blankDays}${dayNumbers}
                 </div>
             </div>
@@ -1598,18 +4340,44 @@ function renderCollectionCalendar() {
 }
 
 notesContainer.addEventListener("click", (event) => {
-    const monthButton = event.target.closest("[data-collection-month]");
+    const monthButton = event.target.closest("[data-calendar-month]");
     if (monthButton) {
-        collectionCalendarMonth = Number(monthButton.dataset.collectionMonth);
+        const month = Number(monthButton.dataset.calendarMonth);
+        if (!Number.isInteger(month) || month < 0 || month > 11) return;
+        collectionCalendarMonth = month;
+        collectionCalendarShowingMonths = false;
         renderCollectionCalendar();
+        notesContainer.querySelector("#selectedCollectionMonth")?.focus({ preventScroll:true });
         return;
     }
-
-    if (event.target.closest(".collection-calendar-back")) {
-        collectionCalendarMonth = null;
+    if (event.target.closest("[data-calendar-months]")) {
+        collectionCalendarShowingMonths = true;
         renderCollectionCalendar();
+        notesContainer.querySelector(`[data-calendar-month="${collectionCalendarMonth}"]`)?.focus({ preventScroll:true });
+        return;
     }
+    const button = event.target.closest("[data-calendar-step]");
+    if (!button) return;
+    const step = Number(button.dataset.calendarStep);
+    const nextMonth = new Date(collectionCalendarYear, collectionCalendarMonth + step, 1);
+    if (nextMonth.getFullYear() < 2026) return;
+    collectionCalendarMonth = nextMonth.getMonth();
+    collectionCalendarYear = nextMonth.getFullYear();
+    renderCollectionCalendar();
+    notesContainer.querySelector(`[data-calendar-step="${step}"]`)?.focus({ preventScroll: true });
 });
+
+notesContainer.addEventListener("change", (event) => {
+    if (!event.target.matches(".collection-hotdog-year")) return;
+    const value = Number(event.target.value);
+    if (!Number.isInteger(value)) return;
+    if (value < 2026 || value > 9999) return;
+    collectionCalendarYear = value;
+    renderCollectionCalendar();
+    notesContainer.querySelector(".collection-hotdog-year")?.focus({ preventScroll: true });
+});
+
+const expandedSentenceCards = new Set();
 
 function renderCardsTable(matchingCards) {
     const toolbar = document.createElement("div");
@@ -1638,8 +4406,14 @@ function renderCardsTable(matchingCards) {
         renderCards(masterFilter.value);
     });
 
-    addColumnOption("Property", showTablePropertyColumn, (checked) => {
+    addColumnOption("Category", showTablePropertyColumn, (checked) => {
         showTablePropertyColumn = checked;
+        saveCards();
+        renderCards(masterFilter.value);
+    });
+
+    addColumnOption("Sentence", showTableSentenceRows, (checked) => {
+        showTableSentenceRows = checked;
         saveCards();
         renderCards(masterFilter.value);
     });
@@ -1685,7 +4459,7 @@ function renderCardsTable(matchingCards) {
     }
 
     if (showTablePropertyColumn) {
-        tableHeadings.push({ label: "Property", className: "table-property-column" });
+        tableHeadings.push({ label: "Category", className: "table-property-column" });
     }
 
     tableHeadings.forEach(({ label, className }) => {
@@ -1708,15 +4482,74 @@ function renderCardsTable(matchingCards) {
         emptyCell.colSpan = 4 + optionalColumnCount;
         emptyCell.className = "table-empty-cell";
         emptyMessage.className = "table-empty-message";
-        emptyMessage.textContent = "no matching cards found ...";
+        emptyMessage.textContent = collectionEmptyMessage();
         emptyCell.appendChild(emptyMessage);
         emptyRow.appendChild(emptyCell);
         tbody.appendChild(emptyRow);
     }
 
-    matchingCards.forEach((card) => {
+    matchingCards.forEach((card, cardIndex) => {
         const row = document.createElement("tr");
         row.dataset.id = card.id;
+        row.className = cardIndex % 2 === 0 ? "table-card-odd" : "table-card-even";
+
+        const sentenceRow = document.createElement("tr");
+        sentenceRow.className = `table-sentence-row ${row.className}`;
+        sentenceRow.id = `table-sentence-${cardIndex}`;
+        sentenceRow.hidden = !showTableSentenceRows || !expandedSentenceCards.has(card.id);
+        const sentenceCell = document.createElement("td");
+        sentenceCell.colSpan = 4 + optionalColumnCount;
+        const sentenceText = document.createElement("div");
+        sentenceText.className = "table-sentence-edit";
+        sentenceText.contentEditable = "true";
+        sentenceText.spellcheck = true;
+        sentenceText.setAttribute("role", "textbox");
+        sentenceText.setAttribute("aria-multiline", "false");
+        sentenceText.dataset.placeholder = "Add a sentence...";
+        sentenceText.setAttribute("aria-label", `Edit sentence for ${card.word}`);
+        const refreshSentence = () => {
+            renderTableSentence(sentenceText, card.sentence || "", [card.word, card.definition]);
+            sentenceText.setAttribute("aria-label", `Edit sentence for ${card.word}`);
+        };
+        refreshSentence();
+        const beginSentenceEdit = () => {
+            if (sentenceText.classList.contains("is-editing")) return;
+            sentenceText.textContent = card.sentence || "";
+            sentenceText.classList.add("is-editing");
+        };
+        sentenceText.addEventListener("pointerdown", beginSentenceEdit);
+        sentenceText.addEventListener("focus", beginSentenceEdit);
+        sentenceText.addEventListener("blur", () => {
+            card.sentence = sentenceText.textContent.replace(/[\r\n]+/g, " ").trim();
+            sentenceText.classList.remove("is-editing");
+            refreshSentence();
+            saveCards();
+        });
+        sentenceText.addEventListener("keydown", event => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                sentenceText.blur();
+            }
+        });
+        sentenceCell.appendChild(sentenceText);
+        sentenceRow.appendChild(sentenceCell);
+
+        const sentenceToggle = document.createElement("button");
+        sentenceToggle.type = "button";
+        sentenceToggle.className = "table-sentence-toggle";
+        sentenceToggle.textContent = "▶";
+        sentenceToggle.setAttribute("aria-controls", sentenceRow.id);
+        const updateSentenceToggle = () => {
+            sentenceToggle.setAttribute("aria-expanded", String(!sentenceRow.hidden));
+            sentenceToggle.setAttribute("aria-label", `${sentenceRow.hidden ? "Show" : "Hide"} sentence for ${card.word}`);
+        };
+        updateSentenceToggle();
+        sentenceToggle.addEventListener("click", () => {
+            sentenceRow.hidden = !sentenceRow.hidden;
+            if (sentenceRow.hidden) expandedSentenceCards.delete(card.id);
+            else expandedSentenceCards.add(card.id);
+            updateSentenceToggle();
+        });
 
         const selectCell = document.createElement("td");
         const checkbox = document.createElement("input");
@@ -1749,7 +4582,7 @@ function renderCardsTable(matchingCards) {
         starButton.addEventListener("click", () => {
             card.status = card.status === "mastered" ? "new" : "mastered";
             saveCards();
-            renderCards(masterFilter.value);
+            renderCards(masterFilter.value, { preserveTableScroll: true });
         });
 
         const editableFields = ["word", "definition"];
@@ -1773,6 +4606,12 @@ function renderCardsTable(matchingCards) {
                 }
 
                 card[field] = updatedValue;
+                if (field === "word" || field === "definition") {
+                    refreshSentence();
+                }
+                if (field === "word") {
+                    updateSentenceToggle();
+                }
                 saveCards();
             });
 
@@ -1783,7 +4622,14 @@ function renderCardsTable(matchingCards) {
                 }
             });
 
-            cell.appendChild(input);
+            if (field === "word" && showTableSentenceRows) {
+                const wordContent = document.createElement("div");
+                wordContent.className = "table-word-content";
+                wordContent.append(sentenceToggle, input);
+                cell.appendChild(wordContent);
+            } else {
+                cell.appendChild(input);
+            }
             cell.className = `table-${field}-cell`;
             row.appendChild(cell);
         });
@@ -1793,30 +4639,43 @@ function renderCardsTable(matchingCards) {
         const propertyDropdown = document.createElement("div");
         const propertyButton = document.createElement("button");
         const propertyMenu = document.createElement("div");
-        const currentProperty = normalizeCategory(card.category);
+        const currentProperty = categoryLabel(card.category);
 
         propertyDropdown.className = "table-property-dropdown";
         propertyButton.type = "button";
         propertyButton.className = "table-property-select";
         propertyButton.textContent = currentProperty;
-        propertyButton.setAttribute("aria-label", `Edit property for ${card.word}`);
+        propertyButton.dataset.category = currentProperty;
+        propertyButton.style.setProperty("--category-bg", getCategoryColor(categoryList(card.category)[0] || ""));
+        propertyButton.title = currentProperty;
+        propertyButton.setAttribute("aria-label", `Edit category for ${card.word}`);
         propertyButton.setAttribute("aria-haspopup", "listbox");
         propertyButton.setAttribute("aria-expanded", "false");
         propertyMenu.className = "table-property-options";
         propertyMenu.setAttribute("role", "listbox");
+        propertyMenu.setAttribute("aria-multiselectable", "true");
         propertyMenu.hidden = true;
 
-        ["noun", "verb", "adjective", "adverb", "other"].forEach((property) => {
+        [...new Set([...categories, ...categoryList(card.category), ""])].forEach((property) => {
             const option = document.createElement("button");
             option.type = "button";
             option.className = "table-property-option";
             option.textContent = property;
+            if (!property) option.setAttribute("aria-label", "Clear category");
+            option.dataset.category = property;
+            option.style.setProperty("--category-bg", getCategoryColor(property));
             option.setAttribute("role", "option");
-            option.setAttribute("aria-selected", String(property === currentProperty));
+            option.setAttribute("aria-selected", String(categoryList(card.category).includes(property)));
 
             option.addEventListener("click", () => {
-                card.category = property;
-                propertyButton.textContent = property;
+                const result = toggleCategoryValue(card.category, property);
+                if (result.error) { showLimitMessage(result.error); return; }
+                card.category = result.value;
+                propertyButton.textContent = categoryLabel(card.category);
+                propertyButton.title = propertyButton.textContent;
+                propertyButton.dataset.category = categoryList(card.category)[0] || "";
+                propertyMenu.querySelectorAll("button").forEach(item => item.setAttribute("aria-selected", String(categoryList(card.category).includes(item.dataset.category))));
+                propertyButton.style.setProperty("--category-bg", getCategoryColor(property));
                 propertyMenu.hidden = true;
                 propertyButton.setAttribute("aria-expanded", "false");
                 saveCards();
@@ -1855,6 +4714,7 @@ function renderCardsTable(matchingCards) {
         }
 
         tbody.appendChild(row);
+        tbody.appendChild(sentenceRow);
     });
 
     table.appendChild(tbody);
@@ -1890,7 +4750,7 @@ function renderCardsTable(matchingCards) {
 
         deleteTarget.type = "cards";
         deleteTarget.id = selectedIds;
-        deletePopup.classList.remove("popup-hidden");
+        showDeletePopup();
     });
 }
 
@@ -1898,6 +4758,7 @@ function renderCardsTable(matchingCards) {
 let draggedCardId = null;
 
 searchBar.addEventListener("input",()=>{
+    if (collectionView === "calendar") searchCollectionDate(searchBar.value);
     renderCards(masterFilter.value);
 });
 
@@ -1931,7 +4792,7 @@ notesContainer.addEventListener("click",function(e){
     deleteTarget.type="card";
 
     deleteTarget.id = cardElement.dataset.id;
-    deletePopup.classList.remove("popup-hidden");
+    showDeletePopup();
 });
 
 cancelDeleteBtn.addEventListener("click", () => {
@@ -1944,6 +4805,16 @@ cancelDeleteBtn.addEventListener("click", () => {
 });
 
 confirmDeleteBtn.addEventListener("click", () => {
+    if (deleteTarget.type === "category") {
+        const name = deleteTarget.id;
+        deleteTarget.type = null;
+        deleteTarget.id = null;
+        deletePopup.classList.add("popup-hidden");
+        clearDeleteHighlight();
+        deleteCategory(name);
+        categoryButtonsContainer.querySelector(".category-btn")?.focus();
+        return;
+    }
     if(deleteTarget.type=== "card"){
              cards = cards.filter(card => String(card.id) !== String(deleteTarget.id));
              renderCards(masterFilter.value);
@@ -1956,12 +4827,8 @@ confirmDeleteBtn.addEventListener("click", () => {
     //DELETE SET
     else if (deleteTarget.type === "set") {
 
-        cards = cards.filter(
-            card => !(
-                card.language === currentLanguage &&
-                card.set === deleteTarget.id
-            )
-        );
+        sets = sets.filter(set => set.id !== deleteTarget.id);
+        cards = cards.filter(card => card.setId !== deleteTarget.id);
 
         if (currentSet === deleteTarget.id) {
             currentSet = null;
@@ -1972,13 +4839,15 @@ confirmDeleteBtn.addEventListener("click", () => {
     else if(deleteTarget.type === "language"){
 
              // remove language
-    languages = languages.filter(
-        lang => lang !== deleteTarget.id
+    const deletedSetIds = new Set(
+        sets.filter(set => set.languageId === deleteTarget.id).map(set => set.id)
     );
+    languages = languages.filter(lang => lang.id !== deleteTarget.id);
+    sets = sets.filter(set => set.languageId !== deleteTarget.id);
 
     // remove all cards in that language
-    cards = cards.filter(
-        card => card.language !== deleteTarget.id
+    cards = cards.filter(card =>
+        card.languageId !== deleteTarget.id && !deletedSetIds.has(card.setId)
     );
 
     // reset selected language if deleted
@@ -2049,13 +4918,385 @@ alt="mastery star">
 
 
 function saveCards(){
-    saveAppData();
+    const mastered = new Set(cards.filter(card => card.status === "mastered").map(card => card.id));
+    for (const id of mastered) {
+        if (!previousMasteredCards.has(id)) sessionMasteredCards.add(id);
+    }
+    for (const id of sessionMasteredCards) {
+        if (!mastered.has(id)) sessionMasteredCards.delete(id);
+    }
+    previousMasteredCards = mastered;
+    if (sessionGoalMode === "master") {
+        clearTimeout(masteryGoalUpdateTimer);
+        // Let the star animation finish before showing the goal celebration.
+        const refresh = () => {
+            if (masteryPlaying) masteryGoalUpdateTimer = setTimeout(refresh, 100);
+            else updateMeter();
+        };
+        masteryGoalUpdateTimer = setTimeout(refresh, 0);
+    }
+    return saveAppData();
 
 };
 
+function renderVendingSnackProgress() {
+    document.querySelectorAll(".vending-product").forEach(product => {
+        const progress = SnackChallenges.progress(snackChallenges, product.dataset.name, goalCompletionDates);
+        const bar = product.querySelector("progress");
+        if (!progress || !bar) return;
+        bar.max = progress.target;
+        bar.value = progress.current;
+        bar.setAttribute("aria-label", `${progress.name} challenge: ${progress.current} of ${progress.target}`);
+        product.classList.toggle("snack-ready", progress.ready);
+    });
+}
+
+function openSnackDetails(product) {
+    if (vendingMachinePanel.hidden || !product || product.hidden) return;
+    const progress = SnackChallenges.progress(snackChallenges, product.dataset.name, goalCompletionDates);
+    if (!progress) return;
+    const dialog = document.getElementById("snackDetails");
+    dialog.dataset.snack = progress.name;
+    document.getElementById("snackName").textContent = progress.name;
+    const image = document.getElementById("snackImage");
+    image.src = product.querySelector("img").getAttribute("src");
+    image.alt = progress.name;
+    document.getElementById("snackChallenge").textContent = progress.challenge;
+    document.getElementById("snackBenefit").textContent = progress.benefit;
+    document.getElementById("snackProgressText").textContent = `${progress.current} / ${progress.target}${progress.ready ? " · Ready to share!" : " · In progress"}`;
+    const bar = document.getElementById("snackDetailProgress");
+    bar.max = progress.target;
+    bar.value = progress.current;
+    const claim = document.getElementById("snackClaim");
+    claim.disabled = !progress.ready;
+    claim.textContent = progress.ready ? "Give to your dog" : "Keep studying to earn";
+    document.getElementById("snackReaction").textContent = "";
+    dialog.showModal();
+}
+
+document.getElementById("snackClose").addEventListener("click", () => document.getElementById("snackDetails").close());
+document.getElementById("snackDetails").addEventListener("click", event => {
+    if (event.target !== event.currentTarget) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) event.currentTarget.close();
+});
+document.getElementById("snackClaim").addEventListener("click", () => {
+    const dialog = document.getElementById("snackDetails");
+    if (!SnackChallenges.claim(snackChallenges, dialog.dataset.snack, goalCompletionDates)) return;
+    const reactions = ["A happy little wiggle! Your dog looks ready for your next adventure.", "Your dog beams at you. That treat really hit the spot!", "An excited paw shuffle! Your study buddy is feeling playful."];
+    const reaction = reactions[Math.floor(Math.random() * reactions.length)];
+    inactivityDogMoodDay = 0;
+    inactivityDogMoodActive = false;
+    setDogFrame(Math.floor(Math.random() * dogFrames.length));
+    dogSpeechBubble.hidden = false;
+    dogSpeechBubble.textContent = reaction;
+    dogphoto.setAttribute("aria-label", `Your study dog says: ${reaction}`);
+    document.getElementById("snackReaction").textContent = reaction;
+    document.getElementById("snackClaim").disabled = true;
+    document.getElementById("snackClaim").textContent = "Treat shared!";
+    document.getElementById("snackProgressText").textContent = "A fresh challenge is ready. Earn this treat again!";
+    document.getElementById("snackDetailProgress").value = 0;
+    renderVendingSnackProgress();
+    saveAppData();
+});
+renderVendingSnackProgress();
+
+const vendingMachinePanel = document.getElementById("vendingMachinePanel");
+const closeVendingMachine = document.getElementById("closeVendingMachine");
+const vendingMachineScene = mainBoard.closest(".flashcards");
+const vendingTomato = document.getElementById("vendingTomato");
+const vendingTomatoBox = document.getElementById("vendingTomatoBox");
+let vendingTomatoDrag = null;
+
+function initializeVendingProducts() {
+    const viewport = document.getElementById("vendingProducts");
+    if (!viewport?.querySelectorAll) return;
+    const products = [...viewport.querySelectorAll(".vending-product")];
+    const prices = [...vendingMachinePanel.querySelectorAll(".vending-price")];
+    const previous = document.getElementById("vendingPrevious");
+    const next = document.getElementById("vendingNext");
+    const status = document.getElementById("vendingProductsStatus");
+    const visibleCount = 3;
+    let first = 0;
+    let swipe = null;
+    let swiped = false;
+    function browse(direction, announce = true) {
+        first = Math.max(0, Math.min(products.length - visibleCount, first + direction));
+        products.forEach((product, index) => { product.hidden = index < first || index >= first + visibleCount; });
+        prices.forEach((price, index) => {
+            const product = products[first + index];
+            price.textContent = product.dataset.cost;
+            price.setAttribute("aria-label", `Buy ${product.dataset.name} for ${product.dataset.cost} tomatoes`);
+        });
+        previous.disabled = first === 0;
+        next.disabled = first + visibleCount >= products.length;
+        if (announce) status.textContent = products.slice(first, first + visibleCount)
+            .map(product => `${product.dataset.name}, ${product.dataset.cost} tomatoes`).join(". ");
+    }
+    previous.addEventListener("click", () => browse(-1));
+    next.addEventListener("click", () => browse(1));
+    products.forEach(product => {
+        product.setAttribute("role", "button");
+        product.setAttribute("aria-label", `View ${product.dataset.name} challenge and details`);
+        product.setAttribute("aria-haspopup", "dialog");
+        product.tabIndex = 0;
+        product.addEventListener("click", () => {
+            if (swiped) { swiped = false; return; }
+            openSnackDetails(product);
+        });
+        product.addEventListener("keydown", event => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) openSnackDetails(product);
+        });
+    });
+    prices.forEach((price, index) => price.addEventListener("click", () => buyVendingProduct(products[first + index])));
+    viewport.addEventListener("keydown", event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        event.stopPropagation();
+        browse(event.key === "ArrowRight" ? 1 : -1);
+    });
+    viewport.addEventListener("pointerdown", event => {
+        if (vendingMachinePanel.hidden || event.button !== 0 || event.isPrimary === false) return;
+        swiped = false;
+        swipe = {id:event.pointerId, x:event.clientX, y:event.clientY, product:event.target?.closest?.(".vending-product")};
+        viewport.setPointerCapture(event.pointerId);
+    });
+    viewport.addEventListener("pointerup", event => {
+        if (!swipe || swipe.id !== event.pointerId) return;
+        const dx = event.clientX - swipe.x;
+        const dy = event.clientY - swipe.y;
+        const product = swipe.product;
+        swipe = null;
+        if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
+        if (!vendingMachinePanel.hidden && Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+            swiped = true;
+            browse(dx < 0 ? 1 : -1);
+        } else if (product && Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+            swiped = true;
+            openSnackDetails(product);
+        }
+    });
+    const cancelSwipe = () => { swipe = null; };
+    viewport.addEventListener("pointercancel", cancelSwipe);
+    viewport.addEventListener("lostpointercapture", cancelSwipe);
+    viewport.addEventListener("wheel", event => {
+        if (Math.abs(event.deltaX) < 20 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+        event.preventDefault();
+        browse(event.deltaX > 0 ? 1 : -1);
+    }, {passive:false});
+    browse(0, false);
+}
+initializeVendingProducts();
+
+function buyVendingProduct(product) {
+    if (vendingMachinePanel.hidden || !product || product.hidden) return;
+    const cost = Number(product.dataset.cost);
+    if (!Number.isSafeInteger(cost) || cost <= 0) return;
+    const notice = document.getElementById("vendingPurchaseStatus");
+    if (vendingTomatoes < cost) {
+        notice.textContent = `Add ${cost - vendingTomatoes} more tomatoes to buy ${product.dataset.name}.`;
+        return;
+    }
+    vendingTomatoes -= cost;
+    updateVendingTomatoBalance();
+    notice.textContent = `Bought ${product.dataset.name}! ${vendingTomatoes} tomatoes left in the machine.`;
+    saveAppData();
+}
+
+function updateVendingTomatoBalance() {
+    const count = document.getElementById("vendingTomatoCount");
+    const balance = Math.max(0, Math.floor(Number(tomatoes) || 0));
+    count.textContent = String(balance);
+    count.setAttribute("aria-label", `${balance} tomatoes available`);
+    count.style.fontSize = balance >= 10000 ? "8px" : "";
+    vendingTomato.setAttribute("aria-disabled", String(balance === 0));
+    vendingTomatoBox.disabled = balance === 0;
+    const credit = document.getElementById("vendingMachineCredit");
+    credit.value = String(vendingTomatoes);
+    credit.setAttribute("aria-label", `${vendingTomatoes} tomatoes in the machine`);
+    const clear = document.getElementById("vendingClearDeposit");
+    if (clear) clear.disabled = vendingTomatoes <= 0;
+}
+
+function animateVendingTomatoDrop(event, amount = 1, returning = false) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const tomatoRect = vendingTomato.getBoundingClientRect();
+    const creditRect = document.getElementById("vendingMachineCredit").getBoundingClientRect();
+    const source = returning ? creditRect : tomatoRect;
+    const destination = returning ? tomatoRect : creditRect;
+    const x = event?.clientX ?? source.left + source.width / 2;
+    const y = event?.clientY ?? source.top + source.height / 2;
+    const count = Math.min(amount, 8);
+    for (let index = 0; index < count; index++) {
+        const ghost = vendingTomato.cloneNode(false);
+        ghost.id = "";
+        ghost.className = "vending-tomato-ghost";
+        ghost.classList.remove("is-dragging");
+        ghost.alt = "";
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.style.width = `${tomatoRect.width}px`;
+        ghost.style.left = `${x}px`;
+        ghost.style.top = `${y}px`;
+        document.body.appendChild(ghost);
+        const dx = (destination.left + destination.right) / 2 - x;
+        const dy = (destination.top + destination.bottom) / 2 - y;
+        const animation = ghost.animate([
+            {transform:"translate(-50%, -50%) scale(1)", opacity:1},
+            {transform:`translate(calc(-50% + ${dx * 0.65}px), calc(-50% + ${dy * 0.3 - 6}px)) scale(0.75)`, opacity:1, offset:0.4},
+            {transform:`translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.08)`, opacity:0}
+        ], {duration:amount > 1 ? 540 : 380, delay:index * 85, easing:"ease-in", fill:"both"});
+        animation.onfinish = () => ghost.remove();
+        animation.oncancel = () => ghost.remove();
+    }
+}
+
+function spendVendingTomato(event) {
+    if (vendingMachinePanel.hidden || !(tomatoes >= 1)) return;
+    tomatoes = Math.max(0, Math.floor(tomatoes) - 1);
+    vendingTomatoes += 1;
+    updateVendingTomatoBalance();
+    document.getElementById("vendingPurchaseStatus").textContent = "";
+    animateVendingTomatoDrop(event);
+    saveAppData();
+}
+
+function clearVendingTomatoes() {
+    if (vendingMachinePanel.hidden || vendingTomatoes < 1) return;
+    const returned = vendingTomatoes;
+    vendingTomatoes = 0;
+    tomatoes = Math.max(0, Math.floor(Number(tomatoes) || 0)) + returned;
+    updateVendingTomatoBalance();
+    document.getElementById("vendingPurchaseStatus").textContent = `Returned ${returned} tomatoes.`;
+    animateVendingTomatoDrop(undefined, returned, true);
+    saveAppData();
+}
+
+function isOverVendingTomatoBox(event) {
+    const rect = vendingTomatoBox.getBoundingClientRect();
+    return event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+}
+
+function cancelVendingTomatoDrag() {
+    if (!vendingTomatoDrag) return;
+    const {id, ghost} = vendingTomatoDrag;
+    vendingTomatoDrag = null;
+    ghost.remove();
+    vendingTomato.classList.remove("is-dragging");
+    vendingTomatoBox.classList.remove("is-drag-over");
+    if (vendingTomato.hasPointerCapture(id)) vendingTomato.releasePointerCapture(id);
+}
+
+vendingTomato.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || vendingTomatoDrag || vendingMachinePanel.hidden || !(tomatoes >= 1)) return;
+    event.preventDefault();
+    const ghost = vendingTomato.cloneNode(false);
+    ghost.id = "vendingTomatoGhost";
+    ghost.alt = "";
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.style.width = `${vendingTomato.getBoundingClientRect().width}px`;
+    ghost.style.left = `${event.clientX}px`;
+    ghost.style.top = `${event.clientY}px`;
+    document.body.appendChild(ghost);
+    vendingTomatoDrag = {id:event.pointerId, ghost};
+    vendingTomato.classList.add("is-dragging");
+    vendingTomato.setPointerCapture(event.pointerId);
+});
+vendingTomato.addEventListener("pointermove", event => {
+    if (!vendingTomatoDrag || event.pointerId !== vendingTomatoDrag.id) return;
+    vendingTomatoDrag.ghost.style.left = `${event.clientX}px`;
+    vendingTomatoDrag.ghost.style.top = `${event.clientY}px`;
+    vendingTomatoBox.classList.toggle("is-drag-over", isOverVendingTomatoBox(event));
+});
+vendingTomato.addEventListener("pointerup", event => {
+    if (!vendingTomatoDrag || event.pointerId !== vendingTomatoDrag.id) return;
+    const droppedInBox = isOverVendingTomatoBox(event);
+    cancelVendingTomatoDrag();
+    if (droppedInBox) spendVendingTomato(event);
+});
+vendingTomato.addEventListener("pointercancel", cancelVendingTomatoDrag);
+vendingTomato.addEventListener("lostpointercapture", cancelVendingTomatoDrag);
+vendingTomato.addEventListener("dragstart", event => event.preventDefault());
+vendingTomatoBox.addEventListener("click", spendVendingTomato);
+document.getElementById("vendingMachineCredit")?.addEventListener?.("change", commitVendingMachineCredit);
+document.getElementById("vendingMachineCredit")?.addEventListener?.("keydown", event => {
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") updateVendingTomatoBalance();
+    else if (!event.repeat) commitVendingMachineCredit();
+    event.target.blur();
+});
+
+function commitVendingMachineCredit() {
+    if (vendingMachinePanel.hidden) return;
+    const input = document.getElementById("vendingMachineCredit");
+    const raw = input.value.trim();
+    const amount = Number(raw);
+    const wallet = Math.max(0, Math.floor(Number(tomatoes) || 0));
+    const difference = amount - vendingTomatoes;
+    const notice = document.getElementById("vendingPurchaseStatus");
+    if (!/^\d+$/.test(raw) || !Number.isSafeInteger(amount) || amount < 0) {
+        notice.textContent = "Enter a whole number of tomatoes, at least 0.";
+        updateVendingTomatoBalance();
+        return;
+    }
+    if (difference > wallet) {
+        notice.textContent = `You can put up to ${wallet + vendingTomatoes} tomatoes in the machine.`;
+        updateVendingTomatoBalance();
+        return;
+    }
+    if (difference === 0) return;
+    tomatoes = wallet - difference;
+    vendingTomatoes = amount;
+    updateVendingTomatoBalance();
+    notice.textContent = difference > 0 ? `Deposited ${difference} tomatoes.` : `Returned ${-difference} tomatoes.`;
+    animateVendingTomatoDrop(undefined, Math.abs(difference), difference < 0);
+    saveAppData();
+}
+
+document.getElementById("vendingClearDeposit")?.addEventListener("click", clearVendingTomatoes);
+
+function setVendingMachineOpen(open) {
+    if (open && (document.body.classList.contains("auth-locked") ||
+        document.body.classList.contains("alt-bg") ||
+        mainBoard.classList.contains("hide-board") ||
+        mainBoard.classList.contains("mastery-playing") ||
+        !document.getElementById("subscriptionPanel").hidden)) return;
+    vendingMachinePanel.hidden = !open;
+    closeVendingMachine.hidden = !open;
+    if (open) {
+        updateVendingTomatoBalance();
+        if (globalThis.SnackChallenges) renderVendingSnackProgress();
+    }
+    else cancelVendingTomatoDrag();
+    vendingMachineScene.classList.toggle("vending-open", open);
+    dogHead.setAttribute("aria-expanded", String(open));
+    dogHead.setAttribute("aria-label", open ? "Close dog's vending machine" : "Open dog's vending machine");
+    if (open) closeVendingMachine.focus({preventScroll:true});
+    else dogHead.focus({preventScroll:true});
+}
+
+dogHead.addEventListener("click", () => setVendingMachineOpen(vendingMachinePanel.hidden));
+dogHead.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    setVendingMachineOpen(vendingMachinePanel.hidden);
+});
+closeVendingMachine.addEventListener("click", () => setVendingMachineOpen(false));
+document.addEventListener("keydown", event => {
+    if (document.getElementById("snackDetails")?.open) return;
+    if (event.key === "Escape" && !vendingMachinePanel.hidden) setVendingMachineOpen(false);
+});
+
 function saveAppData(){
-    window.flashcardStorage.save(getAppData()).catch(error => {
+    updateAccountUsage();
+    return window.flashcardStorage.save(getAppData()).catch(error => {
         console.error("Flashcard data could not be saved.", error);
+        showLimitMessage(error.message || "Changes could not be saved. Check your connection and try again.");
     });
 
 };
