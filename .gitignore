@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.aws/
+.codex/
+.agents/
+.tmp/
+.edge-debug-layout/
+.vscode/
+flashcard-data/
+output/
+work/
+*.log
+*.code-workspace
+.DS_Store
+Thumbs.db
