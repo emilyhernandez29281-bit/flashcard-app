@@ -3,7 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function context(filter) {
     let wrap = { scrollTop: 640, scrollLeft: 120 };

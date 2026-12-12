@@ -2,7 +2,7 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function setup(filter) {
     const ctx = vm.createContext({
@@ -67,6 +67,22 @@ test('collection category filtering finds any of a card’s categories', () => {
     }
     ctx.renderCards('adjective');
     assert.deepEqual(ctx.visible,[]);
+});
+
+test('collection unmastered filter excludes mastered, hidden, and other-set cards and respects search', () => {
+    const ctx = setup('all');
+    Object.assign(ctx, {collectionView:'table', searchBar:{value:''}, notesContainer:{classList:{toggle(){}}},
+        renderCardsTable(cards) {ctx.visible = Array.from(cards, card => card.id);}});
+    vm.runInContext(source.slice(source.indexOf('function renderCards('), source.indexOf('const collectionMonths')), ctx);
+    ctx.renderCards('unmastered');
+    assert.deepEqual(ctx.visible, ['v1', 'adj', 'n', 'other']);
+    ctx.searchBar.value = 'run';
+    ctx.cards[0].word = 'run';
+    ctx.renderCards('unmastered');
+    assert.deepEqual(ctx.visible, ['v1']);
+    ctx.cards[0].status = 'mastered';
+    ctx.renderCards('unmastered');
+    assert.deepEqual(ctx.visible, []);
 });
 
 test('Reveal keeps the category filter on navigation and reshuffling', () => {

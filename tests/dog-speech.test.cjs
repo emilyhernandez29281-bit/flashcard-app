@@ -2,9 +2,9 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
-test('speech follows every daily emotion and returns to happy after studying', () => {
+test('practice poses retain their friendly speech without the removed days-away moods', () => {
     const bubble = {};
     const dog = { style:{ setProperty() {} }, setAttribute(name, value) { this[name] = value; } };
     const context = vm.createContext({
@@ -16,21 +16,16 @@ test('speech follows every daily emotion and returns to happy after studying', (
         source.indexOf('const MILLISECONDS_PER_DAY')), context);
     vm.runInContext(source.slice(source.indexOf('function setDogFrame(index)'),
         source.indexOf('function updateDogMoodPreviewLabel()')), context);
-    const messages = new Set();
-    for (let day = 0; day <= 8; day++) {
-        context.setDogMood(day);
+    for (let index = 0; index < 7; index++) {
+        context.setDogFrame(index);
         assert.equal(bubble.hidden, false);
-        assert.equal(dog['data-speech-side'], day % 2 ? 'left' : 'right');
+        assert.equal(dog['data-speech-side'], index % 2 ? 'left' : 'right');
         assert.ok(bubble.textContent.length > 0);
         assert.ok(dog['aria-label'].includes(bubble.textContent));
-        messages.add(bubble.textContent);
-        if (day > 0) assert.equal(context.dogHead.src, `upsetdog${day}.png`);
+        assert.equal(context.dogHead.src, vm.runInContext(`dogFrames[${index}].head`, context));
+        assert.doesNotMatch(bubble.textContent, /miss|hungry|lonely|days away/i);
     }
-    assert.equal(messages.size, 9);
-    const lastMessage = bubble.textContent;
-    context.setDogMood(20);
-    assert.equal(bubble.textContent, lastMessage);
-    assert.equal(dog['data-speech-side'], 'right');
+    assert.equal(context.setDogMood, undefined);
     context.setDogFrame(1);
     assert.match(bubble.textContent, /Happy/);
     assert.equal(dog['data-speech-side'], 'left');

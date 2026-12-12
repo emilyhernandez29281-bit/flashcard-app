@@ -1,8 +1,8 @@
-﻿const {readFileSync} = require('node:fs');
+const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const source = readFileSync(`${__dirname}/../practice-timer.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/practice-timer.js`, 'utf8');
 
 function setup(storage = new Map(), enableForTest = true) {
     const elements = {};
@@ -27,7 +27,7 @@ function setup(storage = new Map(), enableForTest = true) {
     return {timer:ctx.practiceTimer, get, storage, ctx, advance(ms) {now += ms; callback?.();}};
 }
 
-test('default timer waits for Resume, pauses, resumes, and stops on Back', () => {
+test('default timer waits for Resume, pauses, resumes, and can be ended after expiry', () => {
     const {timer, get, advance} = setup();
     timer.start();
     assert.equal(get('practiceTimerRemaining').value, '10:00');
@@ -46,6 +46,8 @@ test('default timer waits for Resume, pauses, resumes, and stops on Back', () =>
     advance(599000);
     assert.equal(get('practiceTimerAnnouncement').textContent, "Time's up!");
     get('backbutton4').handlers.click();
+    assert.equal(get('practiceTimerStatus').hidden, false);
+    get('practiceTimerClose').handlers.click();
     assert.equal(get('practiceTimerStatus').hidden, true);
 });
 test('Study Settings can hide a running clock and restore it', () => {
@@ -61,23 +63,184 @@ test('Study Settings can hide a running clock and restore it', () => {
     timer.setVisible(true);
     assert.equal(get('practiceTimerStatus').hidden, false);
 });
-test('entering another practice session resets the timer and waits for Resume again', () => {
+
+test('countdown ring tracks remaining time, holds while paused, and resets with a new duration', () => {
+    const {timer, get, advance} = setup();
+    timer.start({durationMs:10000});
+    const ring = get('practiceTimerRing');
+    assert.equal(Number(ring['stroke-dashoffset']), 0);
+    get('practiceTimerPause').handlers.click();
+    advance(2500);
+    assert.equal(Number(ring['stroke-dashoffset']), 25);
+    get('practiceTimerPause').handlers.click();
+    advance(10000);
+    assert.equal(Number(ring['stroke-dashoffset']), 25);
+    get('practiceTimerPause').handlers.click();
+    advance(7500);
+    assert.equal(Number(ring['stroke-dashoffset']), 100);
+    const input = get('practiceTimerRemaining');
+    input.handlers.focus();
+    input.value = '1:00';
+    input.handlers.blur();
+    assert.equal(Number(ring['stroke-dashoffset']), 0);
+});
+
+test('study settings can switch to a stopwatch that continues across practice sessions', () => {
+    const {timer, get, advance, ctx} = setup();
+    timer.start();
+    get('practiceTimerPause').handlers.click();
+    advance(3000);
+    const toggle = {setAttribute(name, value) {this[name] = value;}};
+    ctx.document.querySelectorAll = selector => selector.includes('clock-mode') ? [toggle] : [];
+    timer.switchMode();
+    assert.match(timer.settingsMarkup(), /data-practice-setting="clock-mode" aria-label="Stopwatch mode" aria-pressed="true"/);
+    assert.equal(toggle['aria-pressed'], 'true');
+    assert.match(toggle.title, /Switch to timer/);
+    const input = get('practiceTimerRemaining');
+    assert.equal(input.value, '0:00');
+    assert.equal(input.readOnly, true);
+    assert.equal(get('practiceTimerPause')['aria-label'], 'Resume stopwatch');
+    assert.equal(get('practiceTimerClose')['aria-label'], 'End and close stopwatch');
+    advance(1000);
+    assert.equal(input.value, '0:00');
+    get('practiceTimerPause').handlers.click();
+    advance(65000);
+    assert.equal(input.value, '1:05');
+    get('backbutton4').handlers.click();
+    advance(1000);
+    assert.equal(input.value, '1:06');
+    timer.prepare();
+    timer.start();
+    advance(1000);
+    assert.equal(input.value, '1:07');
+    get('practiceTimerPause').handlers.click();
+    advance(10000);
+    assert.equal(input.value, '1:07');
+    get('practiceTimerClose').handlers.click();
+    assert.equal(get('practiceTimerStatus').hidden, true);
+    timer.prepare();
+    timer.start();
+    assert.equal(toggle['aria-pressed'], 'true');
+    assert.equal(input.value, '0:00');
+    timer.switchMode();
+    assert.equal(toggle['aria-pressed'], 'false');
+    assert.match(toggle.title, /Switch to stopwatch/);
+    assert.equal(input.value, '10:00');
+    assert.equal(input.readOnly, false);
+    assert.equal(get('practiceTimerPause')['aria-label'], 'Resume timer');
+});
+test('leaving and entering another practice session preserves the running countdown', () => {
     const {timer, get, advance} = setup();
     timer.start();
     get('practiceTimerPause').handlers.click();
     advance(60000);
     assert.equal(get('practiceTimerRemaining').value, '9:00');
+    get('backbutton4').handlers.click();
+    advance(60000);
+    assert.equal(get('practiceTimerRemaining').value, '8:00');
+    assert.equal(get('practiceTimerStatus').hidden, false);
     timer.prepare();
     timer.start();
     advance(60000);
-    assert.equal(get('practiceTimerRemaining').value, '10:00');
-    assert.equal(get('practiceTimerPause')['aria-label'], 'Resume timer');
+    assert.equal(get('practiceTimerRemaining').value, '7:00');
+    assert.equal(get('practiceTimerPause')['aria-label'], 'Pause timer');
 });
 test('clock initializes using only the remaining study controls', () => {
-    const ids = new Set(['practiceTimerStatus', 'practiceTimerRemaining', 'practiceTimerPause', 'practiceTimerAnnouncement', 'practiceTimerRing', 'backbutton4', 'dogHead']);
+    const ids = new Set(['practiceTimerStatus', 'practiceTimerRemaining', 'practiceTimerPause', 'practiceTimerClose', 'practiceTimerAnnouncement', 'practiceTimerRing', 'backbutton4', 'dogHead']);
     const element = {addEventListener() {}};
     const ctx = vm.createContext({document:{getElementById(id) {assert.ok(ids.has(id), id); return element;}, addEventListener() {}}});
     vm.runInContext(source, ctx);
+});
+
+for (const outside of [false, true]) {
+    test(`Leaf closes the clock and stops the countdown ${outside ? 'outside' : 'inside'} practice and allows a fresh timer`, () => {
+        const {timer, get, advance} = setup();
+        timer.start();
+        get('practiceTimerPause').handlers.click();
+        advance(1000);
+        if (outside) get('backbutton4').handlers.click();
+        get('practiceTimerClose').handlers.click();
+        assert.match(timer.settingsMarkup(), /aria-pressed="false"/);
+        advance(60000);
+        assert.equal(get('practiceTimerStatus').hidden, true);
+        assert.equal(get('practiceTimerRemaining').value, '9:59');
+        timer.prepare();
+        timer.start();
+        assert.equal(get('practiceTimerStatus').hidden, false);
+        assert.equal(get('practiceTimerRemaining').value, '10:00');
+        assert.equal(get('practiceTimerPause')['aria-label'], 'Resume timer');
+    });
+}
+
+test('closing the leaf deselects existing settings and selecting the clock restores it', () => {
+    const {timer, get, advance, ctx} = setup();
+    const setting = {setAttribute(name, value) {this[name] = value;}};
+    ctx.document.querySelectorAll = selector => selector.includes('clock-visible') ? [setting] : [];
+    let saved = false;
+    timer.onClose = () => {saved = true;};
+    timer.start();
+    get('practiceTimerPause').handlers.click();
+    advance(1000);
+    get('practiceTimerClose').handlers.click();
+    assert.equal(saved, true);
+    assert.equal(setting['aria-pressed'], 'false');
+    assert.equal(get('practiceTimerStatus').hidden, true);
+    timer.setVisible(true);
+    timer.start();
+    assert.equal(setting['aria-pressed'], 'true');
+    assert.equal(get('practiceTimerStatus').hidden, false);
+    assert.equal(get('practiceTimerRemaining').value, '10:00');
+    assert.equal(get('practiceTimerPause')['aria-label'], 'Resume timer');
+});
+
+test('a deselected clock stays hidden after Back, including when it expires', () => {
+    const {timer, get, advance} = setup();
+    timer.prepare({visible:false});
+    timer.start({durationMs:3000});
+    get('practiceTimerPause').handlers.click();
+    advance(1000);
+    assert.equal(get('practiceTimerStatus').hidden, true);
+    get('backbutton4').handlers.click();
+    assert.equal(get('practiceTimerStatus').hidden, true);
+    assert.match(timer.settingsMarkup(), /aria-pressed="false"/);
+    advance(2000);
+    assert.equal(get('practiceTimerRemaining').value, '0:00');
+    assert.equal(get('practiceTimerAnnouncement').textContent, "Time's up!");
+    assert.equal(get('practiceTimerStatus').hidden, true);
+    timer.prepare();
+    timer.start();
+    assert.equal(get('practiceTimerRemaining').value, '10:00');
+});
+
+test('a paused clock stays paused across sessions and can resume outside practice', () => {
+    const {timer, get, advance} = setup();
+    timer.start();
+    get('practiceTimerPause').handlers.click();
+    advance(1000);
+    get('practiceTimerPause').handlers.click();
+    get('backbutton4').handlers.click();
+    timer.prepare();
+    timer.start();
+    advance(60000);
+    assert.equal(get('practiceTimerRemaining').value, '9:59');
+    assert.equal(get('practiceTimerPause')['aria-label'], 'Resume timer');
+    get('backbutton4').handlers.click();
+    get('practiceTimerPause').handlers.click();
+    advance(1000);
+    assert.equal(get('practiceTimerRemaining').value, '9:58');
+});
+
+test('clock controls remain positioned when the practice dog is hidden', () => {
+    const {timer, get, ctx, advance} = setup();
+    ctx.innerWidth = 900;
+    ctx.innerHeight = 700;
+    get('dogHead').getBoundingClientRect = () => ({width:0});
+    timer.start();
+    get('backbutton4').handlers.click();
+    advance(1000);
+    assert.equal(get('practiceTimerStatus').style.width, '120px');
+    assert.equal(get('practiceTimerStatus').style.left, '764px');
+    assert.equal(get('practiceTimerStatus').style.top, '16px');
 });
 test('tomato clock follows the dog head and stays inside the viewport', () => {
     const {timer, get, ctx} = setup();
@@ -194,6 +357,47 @@ test('an expired timer can be edited and restarted', () => {
     get('practiceTimerPause').handlers.click();
     advance(1000);
     assert.equal(input.value, '1:29');
+});
+
+test('edited duration becomes the default after closing and reopening, not the remaining time', () => {
+    const {timer, get, advance} = setup();
+    let savedDuration;
+    timer.onDurationChange = () => {savedDuration = timer.getDefaultDuration();};
+    timer.start();
+    const input = get('practiceTimerRemaining');
+    input.handlers.focus();
+    input.value = '25:00';
+    input.handlers.blur();
+    assert.equal(savedDuration, 25 * 60000);
+    get('practiceTimerPause').handlers.click();
+    advance(60000);
+    assert.equal(input.value, '24:00');
+    assert.equal(timer.getDefaultDuration(), 25 * 60000);
+    get('practiceTimerClose').handlers.click();
+    timer.prepare();
+    timer.start();
+    assert.equal(input.value, '25:00');
+    timer.switchMode();
+    timer.switchMode();
+    assert.equal(input.value, '25:00');
+    const reopened = setup();
+    reopened.timer.setDefaultDuration(savedDuration);
+    reopened.timer.start();
+    assert.equal(reopened.get('practiceTimerRemaining').value, '25:00');
+});
+
+test('invalid edits and saved durations do not replace a valid timer default', () => {
+    const {timer, get} = setup();
+    timer.setDefaultDuration(5 * 60000);
+    timer.start();
+    const input = get('practiceTimerRemaining');
+    input.value = '0:99';
+    input.handlers.blur();
+    assert.equal(timer.getDefaultDuration(), 5 * 60000);
+    for (const value of [undefined, null, 0, -1, Infinity, 3599999001]) {
+        timer.setDefaultDuration(value);
+        assert.equal(timer.getDefaultDuration(), 10 * 60000);
+    }
 });
 
 test('new sessions restore the saved timer checkbox without starting the countdown', () => {

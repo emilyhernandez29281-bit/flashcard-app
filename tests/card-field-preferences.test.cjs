@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 test('reopening card creation preserves every combination of visible fields', () => {
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     const handler = source.slice(source.indexOf('createcard.addEventListener("click"'), source.indexOf('backbtn0.addEventListener("click"'));
     for (let combination = 0; combination < 8; combination++) {
         let open;
@@ -30,7 +30,7 @@ test('reopening card creation preserves every combination of visible fields', ()
 });
 
 test('Enter moves from each card field into categories without selecting a category', () => {
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     const handlers = source.slice(source.indexOf('cardTextInput.addEventListener("keydown"'), source.indexOf('cardTextInput.addEventListener("input"'));
     for (const field of ['cardTextInput', 'cardPronunciationInput', 'cardSentenceInput']) {
         for (const initialCategory of ['', 'verb']) {

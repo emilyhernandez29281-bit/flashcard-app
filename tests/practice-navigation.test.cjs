@@ -2,7 +2,7 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 const poolSource = source.slice(source.indexOf('function cardsInCurrentSet()'), source.indexOf('function showNoStudyCards()'));
 
 test('Spoon retraces the displayed order across a reshuffle, and fork moves forward through it', () => {
@@ -61,7 +61,7 @@ test('revealing an already revealed card does not count progress again', () => {
         scrollcards:{addEventListener(type, handler){ this.handler = handler; }},
         masteryPlaying:false, achievementPlaying:false,
         revealTypedAnswer:() => true,
-        countCurrentPracticeReveal:true,
+        countCurrentPracticeReveal:true, rewardDogFullness() {}, recordSetGoalActivity() {},
         sessionProgress:0, sessionGoalMode:'study', tomatoes:0,
         fitCurrentPracticeCard(){}, saveSession(){ count++; }, updateMeter(){}
     });

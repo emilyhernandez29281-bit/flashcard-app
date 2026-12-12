@@ -2,7 +2,7 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function element() {
     const classes = new Set();
@@ -16,6 +16,7 @@ function element() {
 function context() {
     const ctx = { URL, Date, Math, passwordRecovery: false, lastStudiedAt: 0,
         goalCompletionDates: [], MILLISECONDS_PER_DAY: 86400000,
+        dogFullness:{updatedAt:0}, renderDogFullness() {},
         upsetDogHeads: Array(8), document: { body: element(), getElementById: () => element() },
         updateDogMoodPreviewLabel() {}, setDogFrame(index) { ctx.frame = index; },
         setDogMood(day) { ctx.mood = day; },
@@ -38,7 +39,7 @@ function context() {
     return ctx;
 }
 
-test('signed-out dog stays closed-eyed; sign-in reveals study inactivity', () => {
+test('Start page always uses the default dog frame regardless of time away', () => {
     const ctx = context();
     ctx.lastStudiedAt = Date.now() - 4 * 86400000;
     ctx.showSignedOutApp();
@@ -46,8 +47,13 @@ test('signed-out dog stays closed-eyed; sign-in reveals study inactivity', () =>
     assert.equal(ctx.mood, undefined);
     assert.equal(ctx.authScreen.hidden, false);
     ctx.showSignedInApp({ id: 'user-1' });
-    assert.equal(ctx.mood, 4);
+    assert.equal(ctx.frame, 0);
+    assert.equal(ctx.mood, undefined);
     assert.equal(ctx.authScreen.hidden, true);
+    ctx.lastStudiedAt = Date.now() - 100 * 86400000;
+    ctx.showSignedInApp({id:'user-1'});
+    assert.equal(ctx.frame, 0);
+    assert.equal(ctx.mood, undefined);
     ctx.showSignedOutApp();
     assert.equal(ctx.frame, 0);
     assert.equal(ctx.document.body.classList.contains('auth-locked'), true);

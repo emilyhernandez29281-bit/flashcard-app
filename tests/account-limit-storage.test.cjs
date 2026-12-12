@@ -5,7 +5,7 @@ const { test } = require('node:test');
 
 test('Pro data loads beyond the default 1000-row API page', async () => {
     const window = {};
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`, 'utf8'), { window });
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), { window });
     const records = Array.from({ length: 1251 }, (_, id) => ({ id }));
     const ranges = [];
     const query = {
@@ -25,7 +25,7 @@ test('card sentences survive normalization and are mirrored into cloud settings'
         setItem: (key, value) => values.set(key, value),
     };
     const window = {};
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`, 'utf8'), { window, localStorage });
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), { window, localStorage });
     const adapter = new window.FlashcardStorageAdapters.LocalStorageAdapter('sentence-test', false);
     const data = {
         languages: [{ id: 'language-a', name: 'Spanish' }],
@@ -40,7 +40,7 @@ test('card sentences survive normalization and are mirrored into cloud settings'
 });
 
 function creationContext(save) {
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     const start = source.indexOf('async function persistNewRecord(');
     const end = source.indexOf('window.addEventListener("account-plan-changed"', start);
     const app = { inert: false };
@@ -82,7 +82,7 @@ test('study checkbox defaults survive saving and reloading, including unchecked 
     const values = new Map();
     const localStorage = {getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value)};
     const window = {};
-    vm.runInNewContext(readFileSync(__dirname + '/../storage.js', 'utf8'), {window, localStorage});
+    vm.runInNewContext(readFileSync(__dirname + '/../implementation/storage.js', 'utf8'), {window, localStorage});
     const adapter = new window.FlashcardStorageAdapters.LocalStorageAdapter('study-defaults', false);
     for (const enabled of [true, false]) {
         const settings = {practiceShowTimer:enabled, practiceShowPronunciation:enabled, practiceShowCategory:enabled, practiceReverseSides:enabled, practiceTypingEnabled:enabled};
@@ -96,7 +96,7 @@ test('machine credit persists separately from the wallet, including legacy stora
     const values = new Map();
     const localStorage = {getItem:key => values.get(key) ?? null,setItem:(key,value) => values.set(key,value)};
     const window = {};
-    vm.runInNewContext(readFileSync(__dirname + '/../storage.js','utf8'),{window,localStorage});
+    vm.runInNewContext(readFileSync(__dirname + '/../implementation/storage.js','utf8'),{window,localStorage});
     const adapter = new window.FlashcardStorageAdapters.LocalStorageAdapter('vending-credit',true);
     await adapter.save({languages:[],sets:[],cards:[],settings:{tomatoes:20,vendingTomatoes:17}});
     let loaded = await adapter.load();
@@ -115,7 +115,7 @@ test('goal amount, mode, and card selection remain defaults after reloading', as
     const values = new Map();
     const localStorage = {getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value)};
     const window = {};
-    vm.runInNewContext(readFileSync(__dirname + '/../storage.js', 'utf8'), {window, localStorage});
+    vm.runInNewContext(readFileSync(__dirname + '/../implementation/storage.js', 'utf8'), {window, localStorage});
     const adapter = new window.FlashcardStorageAdapters.LocalStorageAdapter('goal-defaults', false);
     for (const filter of ['all', 'mastered', 'unmastered', 'noun', 'verb', 'adjective', 'adverb', 'other']) {
         await adapter.save({languages:[], sets:[], cards:[], settings:{sessionGoal:23, sessionGoalMode:'master', practiceCardFilter:filter}});

@@ -2,7 +2,7 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function practiceContext(pro = true) {
     const elements = {};
@@ -12,6 +12,7 @@ function practiceContext(pro = true) {
         document:{querySelectorAll:() => modes}, currentLanguage:'lang', dailyGoalReached:true, practiceShowTimer:true,
         startpractice:element('startpractice'), hasProStudyModes:() => pro,
         showOptionsPage(page) {ctx.page = page;}, resetMeter() {ctx.reset = true;}, saveSession() {ctx.saved = true;},
+        updateMeter() {},
         startPracticeSession() {ctx.started = 'scrollcards';}, startQuizSession() {ctx.started = 'quiz';},
         startSpacedRepetitionSession() {ctx.started = 'spaced-repetition';},
         practiceTimer:{prepare() {ctx.prepared = true;}, start() {ctx.timerStarted = true;}}
@@ -24,7 +25,7 @@ function practiceContext(pro = true) {
 for (const mode of ['scrollcards', 'quiz', 'spaced-repetition']) {
     test(mode + ' starts directly and initializes the session', () => {
         const {ctx, element} = practiceContext();
-        element(mode).handlers.click();
+        ctx.beginPracticeMode(mode);
         assert.equal(ctx.started, mode);
         assert.equal(ctx.practiceCardFilter, 'all');
         assert.equal(ctx.dailyGoalReached, false);
@@ -34,22 +35,23 @@ for (const mode of ['scrollcards', 'quiz', 'spaced-repetition']) {
         assert.equal(ctx.timerStarted, true);
     });
 }
-test('free Practice starts Reveal directly; Pro Practice opens mode selection', () => {
+test('Practice starts Reveal directly for both Free and Pro, even after using Typing', () => {
     const free = practiceContext(false);
     free.element('startpractice').handlers.click();
     assert.equal(free.ctx.started, 'scrollcards');
     const pro = practiceContext();
+    pro.ctx.practiceTypingEnabled = true;
     pro.element('startpractice').handlers.click();
-    assert.equal(pro.ctx.page, 1);
-    assert.equal(pro.ctx.started, undefined);
+    assert.equal(pro.ctx.page, undefined);
+    assert.equal(pro.ctx.started, 'scrollcards');
+    assert.equal(pro.ctx.practiceTypingEnabled, false);
 });
 test('paid modes stay gated and a language is required', () => {
     const {ctx, element} = practiceContext(false);
-    element('quiz').handlers.click();
-    assert.equal(ctx.page, 0);
+    ctx.beginPracticeMode('quiz');
     assert.equal(ctx.started, undefined);
     ctx.currentLanguage = null;
-    element('scrollcards').handlers.click();
+    ctx.beginPracticeMode('scrollcards');
     assert.equal(ctx.started, undefined);
 });
 test('study setup dialog and its script are removed from the app', () => {
@@ -66,7 +68,7 @@ test('hot dog goal dialog saves mode and amount, validates whole numbers, and ca
     };
     const ctx = vm.createContext({
         document:{getElementById:element}, tomatoText:element('tomatoText'),
-        sessionGoal:10, sessionGoalMode:'study', dailyGoalReached:true,
+        sessionGoal:10, sessionGoalMode:'study', dailyGoalReached:true, saveSetGoalSettings() {},
         categories:['noun', 'verb', 'adjective', 'adverb', 'other', 'travel'],
         positionAppPopups() {}, resetMeter() {ctx.resets = (ctx.resets || 0) + 1;},
         saveSession() {ctx.saved = true;}, updateMeter() {ctx.updated = true;},
@@ -116,7 +118,7 @@ test('mastery progress bar displays mastered cards against the typed target', ()
         setAttribute(name, value) {this[name] = value;}};
     const ctx = vm.createContext({
         document:{getElementById:get}, tomatoText:get('tomatoText'),
-        sessionGoalMode:'master', sessionGoal:17, sessionProgress:12,
+        sessionGoalMode:'master', sessionGoal:17, sessionProgress:12, currentSet:null,
         sessionMasteredCards:new Set(['a', 'b', 'c']),
         meterComplete() {ctx.completed = true;}
     });
@@ -137,7 +139,7 @@ test('mastery goal counts new mastered cards once and removes undone mastery', (
         previousMasteredCards:new Set(['old']),sessionMasteredCards:new Set(),
         sessionGoalMode:'master',masteryPlaying:true,masteryGoalUpdateTimer:null,
         setTimeout(callback) {pending = callback;return 1;},clearTimeout() {},
-        saveAppData() {},updateMeter() {ctx.updated = true;}
+        saveAppData() {},recordSetGoalActivity() {},rewardDogFullness() {},updateMeter() {ctx.updated = true;}
     });
     vm.runInContext(source.slice(source.indexOf('function saveCards(){'),source.indexOf('function renderVendingSnackProgress()')),ctx);
     ctx.saveCards();
@@ -156,7 +158,7 @@ for (const mode of ['scrollcards', 'quiz', 'spaced-repetition']) {
         ctx.practiceCardFilter = 'unmastered';
         ctx.sessionGoal = 23;
         ctx.sessionGoalMode = 'master';
-        element(mode).handlers.click();
+        ctx.beginPracticeMode(mode);
         assert.equal(ctx.practiceCardFilter, 'unmastered');
         assert.equal(ctx.sessionGoal, 23);
         assert.equal(ctx.sessionGoalMode, 'master');

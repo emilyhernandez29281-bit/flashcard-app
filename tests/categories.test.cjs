@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
-const api = require('../categories.js');
+const api = require('../implementation/categories.js');
 
 test('Free can fill the fifth slot but cannot create a sixth category', () => {
     const four = api.normalize().slice(0, 4);
@@ -91,9 +91,10 @@ function controller(pro = false) {
     const elements = {};
     const element = id => elements[id] ||= new Element();
     const ctx = vm.createContext({
+        rewardDogFullness() {}, saveAppData() {}, restoreSetGoal() {},
         document: { createElement: tag => new Element(tag), getElementById: element, addEventListener() {} },
         window: { flashcardCategories: api, addEventListener() {}, innerWidth: 1000, innerHeight: 700 }, hasProStudyModes: () => pro,
-        currentSet:undefined, categories: api.normalize(), cards: [{ word: 'go', category: 'verb' }],
+        currentSet:undefined, categories: api.normalize(), cards: [{ word: 'go', category: 'verb' }], showCategoryField:true,
         cardCategory: new Element('input'), categoryButtonsContainer: new Element(),
         redBoard: new Element(), cardForm: new Element(),
         categoryButtons: [], masterFilter: new Element('select'), goalPopupFilter: new Element('select'),
@@ -104,7 +105,7 @@ function controller(pro = false) {
         chooseCategory(button) { ctx.cardCategory.value = button.dataset.category; },
         saveCards() { ctx.saved = true; }, renderCards() {}, setTimeout(callback) { callback(); }
     });
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     vm.runInContext(source.slice(source.indexOf('function categoryList('), source.indexOf('if (!Array.isArray(languages))')), ctx);
     vm.runInContext(source.slice(source.indexOf('function chooseCategory('), source.indexOf('let categoryContextTarget = null;')), ctx);
     element('deletePopup').children.push(new Element('h2'));
@@ -127,7 +128,7 @@ test('a new set shows only Add and switching sets restores each independent cate
     const {ctx} = controller();
     ctx.categoriesBySet = {'existing':['travel', 'food']};
     ctx.currentSet = null;
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     vm.runInContext(source.slice(source.indexOf('function activateSetCategories('), source.indexOf('const categoryAliases =')), ctx);
     ctx.activateSetCategories('new');
     assert.equal(ctx.categoryButtons.length, 0);
@@ -142,6 +143,22 @@ test('a new set shows only Add and switching sets restores each independent cate
     assert.deepEqual(Array.from(ctx.categories), ['science']);
     ctx.activateSetCategories('existing');
     assert.deepEqual(Array.from(ctx.categories), ['travel', 'food', 'places']);
+});
+
+test('reopening a set keeps a valid study filter default', () => {
+    const {ctx} = controller();
+    ctx.categoriesBySet = {existing:['travel']};
+    ctx.currentSet = null;
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
+    vm.runInContext(source.slice(source.indexOf('function activateSetCategories('), source.indexOf('const categoryAliases =')), ctx);
+    for (const filter of ['unmastered', 'mastered', 'all', 'travel']) {
+        ctx.practiceCardFilter = filter;
+        ctx.activateSetCategories('existing');
+        assert.equal(ctx.practiceCardFilter, filter);
+    }
+    ctx.practiceCardFilter = 'unavailable-category';
+    ctx.activateSetCategories('existing');
+    assert.equal(ctx.practiceCardFilter, 'all');
 });
 
 test('renaming and deleting a category only changes cards in the active set', async () => {
@@ -162,7 +179,7 @@ test('legacy categories migrate once; new sets stay empty and scoped lists survi
     const values = new Map();
     const window = {};
     const localStorage = {getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value)};
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`, 'utf8'), {window, localStorage});
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), {window, localStorage});
     const adapter = new window.FlashcardStorageAdapters.LocalStorageAdapter('scoped-categories', false);
     await adapter.save({languages:[{id:'lang', name:'English'}], sets:[{id:'old', languageId:'lang', name:'Old'}], settings:{categories:['travel', 'food']}});
     const data = await adapter.load();
@@ -270,23 +287,22 @@ test('dragging onto the empty Add page can move a category to the end', () => {
     assert.equal(blocked,false);
 });
 
-test('users can toggle up to three categories and a fourth does not replace existing selections', () => {
+test('users can select every available category without replacing existing selections', () => {
     const {ctx,element}=controller();
     const row=ctx.categoryButtonsContainer.children;
     row.slice(0,3).forEach(button=>ctx.chooseCategory(button));
     assert.deepEqual(Array.from(ctx.categoryList(ctx.cardCategory.value)),['noun','verb','adjective']);
     assert.ok(row.slice(0,3).every(button=>button.attributes['aria-pressed']==='true'));
-    assert.equal(ctx.chooseCategory(row[3]),false);
-    assert.deepEqual(Array.from(ctx.categoryList(ctx.cardCategory.value)),['noun','verb','adjective']);
-    assert.match(element('categorySelectionMessage').textContent,/up to 3/);
-    assert.equal(element('categorySelectionMessage').hidden,false);
+    assert.equal(ctx.chooseCategory(row[3]),true);
+    assert.equal(ctx.chooseCategory(row[4]),true);
+    assert.deepEqual(Array.from(ctx.categoryList(ctx.cardCategory.value)),['noun','verb','adjective','adverb','other']);
+    assert.ok(row.slice(0,5).every(button=>button.attributes['aria-pressed']==='true'));
     ctx.chooseCategory(row[1]);
-    ctx.chooseCategory(row[3]);
-    assert.deepEqual(Array.from(ctx.categoryList(ctx.cardCategory.value)),['noun','adjective','adverb']);
+    assert.deepEqual(Array.from(ctx.categoryList(ctx.cardCategory.value)),['noun','adjective','adverb','other']);
     assert.equal(element('categorySelectionMessage').hidden,true);
 });
 
-test('selections persist across category pages and share the three-category limit', () => {
+test('more than three selections persist across category pages', () => {
     const {ctx}=controller(true);
     ctx.categories=[...api.normalize(),'travel','food'];ctx.renderCategoryControls();
     ctx.chooseCategory(ctx.categoryButtons[0]);
@@ -296,9 +312,24 @@ test('selections persist across category pages and share the three-category limi
     assert.deepEqual(Array.from(ctx.categoryList(ctx.cardCategory.value)),['noun','travel','food']);
     ctx.categoryButtonsContainer.children.find(button=>button.className.includes('category-page-previous')).handlers.click();
     assert.equal(ctx.categoryButtons[0].attributes['aria-pressed'],'true');
-    assert.equal(ctx.chooseCategory(ctx.categoryButtons[1]),false);
+    assert.equal(ctx.chooseCategory(ctx.categoryButtons[1]),true);
     ctx.chooseCategory(ctx.categoryButtons[0]);
-    assert.deepEqual(Array.from(ctx.categoryList(ctx.cardCategory.value)),['travel','food']);
+    assert.deepEqual(Array.from(ctx.categoryList(ctx.cardCategory.value)),['travel','food','verb']);
+});
+
+test('collection category toggles retain more than three selections and still support removal and clearing', () => {
+    const {ctx} = controller(true);
+    const names = [...api.normalize(), 'travel', 'food'];
+    let value = '';
+    for (const name of names) {
+        const result = ctx.toggleCategoryValue(value, name);
+        assert.equal(result.error, undefined);
+        value = result.value;
+    }
+    assert.deepEqual(Array.from(ctx.categoryList(value)), names);
+    value = ctx.toggleCategoryValue(value, 'travel').value;
+    assert.deepEqual(Array.from(ctx.categoryList(value)), names.filter(name => name !== 'travel'));
+    assert.equal(ctx.toggleCategoryValue(value, '').value, '');
 });
 
 test('renaming or deleting one category preserves the other categories on each card', async () => {
@@ -318,21 +349,23 @@ test('renaming or deleting one category preserves the other categories on each c
 test('multi-category cards survive storage reload alongside legacy single-category cards', async () => {
     const {ctx}=controller();
     const values=new Map(),window={};
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`,'utf8'),{window,localStorage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}});
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`,'utf8'),{window,localStorage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}});
     const adapter=new window.FlashcardStorageAdapters.LocalStorageAdapter('multi-category-test',false);
     await adapter.save({languages:[{id:'en',name:'English'}],sets:[{id:'set',languageId:'en',name:'Basics'}],cards:[
-        {id:'a',languageId:'en',setId:'set',word:'run',category:ctx.categoryValue(['noun','verb','other'])},
-        {id:'b',languageId:'en',setId:'set',word:'house',category:'noun'}
+        {id:'a',languageId:'en',setId:'set',word:'run',category:ctx.categoryValue(['noun','verb','other','travel','food'])},
+        {id:'b',languageId:'en',setId:'set',word:'house',category:'noun'},
+        {id:'c',languageId:'en',setId:'set',word:'walk',category:['noun','verb','other','travel','food']}
     ]});
     const loaded=await adapter.load();
-    assert.deepEqual(Array.from(ctx.categoryList(loaded.cards[0].category)),['noun','verb','other']);
+    assert.deepEqual(Array.from(ctx.categoryList(loaded.cards[0].category)),['noun','verb','other','travel','food']);
+    assert.deepEqual(Array.from(ctx.categoryList(loaded.cards[2].category)),['noun','verb','other','travel','food']);
     assert.equal(loaded.cards[1].category,'noun');
-    assert.equal(ctx.categoryLabel(loaded.cards[0].category),'noun · verb · other');
+    assert.equal(ctx.categoryLabel(loaded.cards[0].category),'noun · verb · other · travel · food');
 });
 
 test('submitting a flashcard saves all selected categories and clears the selection afterward', async () => {
     const {ctx}=controller();
-    ctx.categoryButtonsContainer.children.slice(0,3).forEach(button=>ctx.chooseCategory(button));
+    ctx.categoryButtonsContainer.children.slice(0,5).forEach(button=>ctx.chooseCategory(button));
     Object.assign(ctx,{
         currentLanguage:'en',currentSet:'set',cards:[],showCategoryField:true,showPronunciationField:true,showSentenceField:true,
         cardTextInput:new Element('input'),cardPronunciationInput:new Element('input'),cardSentenceInput:new Element('input'),
@@ -342,14 +375,99 @@ test('submitting a flashcard saves all selected categories and clears the select
     });
     ctx.cardTextInput.value='run=move quickly';
     ctx.cardPronunciationInput.value='ruhn';ctx.cardSentenceInput.value='I run every day.';
-    const source=readFileSync(`${__dirname}/../script.js`,'utf8');
+    const source=readFileSync(`${__dirname}/../implementation/script.js`,'utf8');
     vm.runInContext(source.slice(source.indexOf('function parseWordAndDefinition('),source.indexOf('function updateCreateCardSubmitState(')),ctx);
     vm.runInContext(source.slice(source.indexOf('cardForm.addEventListener("submit",async (e)=>{'),source.indexOf('function renderlanguagebtns(')),ctx);
     await ctx.cardForm.handlers.submit({preventDefault(){}});
-    assert.deepEqual(Array.from(ctx.categoryList(ctx.newCard.category)),['noun','verb','adjective']);
+    assert.deepEqual(Array.from(ctx.categoryList(ctx.newCard.category)),['noun','verb','adjective','adverb','other']);
     assert.equal(ctx.newCard.word,'run');
     assert.equal(ctx.cardCategory.value,'');
     assert.ok(ctx.categoryButtons.every(button=>button.attributes['aria-pressed']==='false'));
+});
+
+test('right-click Default toggles automatic selection without changing existing cards', () => {
+    const {ctx, element} = controller();
+    ctx.currentSet = 'one';
+    const noun = ctx.categoryButtons[0];
+    const open = () => ctx.categoryButtonsContainer.handlers.contextmenu({target:{closest:() => noun}, preventDefault() {}, clientX:50, clientY:50});
+    open();
+    assert.equal(element('defaultCategoryMenuButton').attributes['aria-checked'], 'false');
+    element('defaultCategoryMenuButton').handlers.click();
+    assert.equal(element('categoryContextMenu').hidden, false);
+    assert.equal(element('defaultCategoryMenuButton').attributes['aria-checked'], 'true');
+    assert.deepEqual(Array.from(ctx.getDefaultCategories()), ['noun']);
+    assert.equal(noun.attributes['aria-pressed'], 'true');
+    assert.equal(ctx.cardCategory.value, 'noun');
+    ctx.chooseCategory(noun);
+    assert.equal(ctx.cardCategory.value, 'noun');
+    assert.equal(ctx.cards[0].category, 'verb');
+    assert.equal(element('defaultCategoryMenuButton').attributes['aria-checked'], 'true');
+    element('defaultCategoryMenuButton').handlers.click();
+    assert.equal(element('categoryContextMenu').hidden, false);
+    assert.equal(element('defaultCategoryMenuButton').attributes['aria-checked'], 'false');
+    assert.equal(ctx.cardCategory.value, '');
+    assert.deepEqual(Array.from(ctx.getDefaultCategories()), []);
+    assert.equal(noun.attributes['aria-pressed'], 'false');
+});
+
+test('defaults stay selected for successive new cards and only apply while categories are visible', async () => {
+    const {ctx} = controller();
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
+    Object.assign(ctx, {currentLanguage:'en', currentSet:'one', cards:[], showCategoryField:true,
+        showPronunciationField:false, showSentenceField:false,
+        cardTextInput:new Element('input'), cardPronunciationInput:new Element('input'), cardSentenceInput:new Element('input'),
+        errorMessage:new Element(), successMessage:new Element(),
+        crypto:{randomUUID:() => `card-${ctx.cards.length}`}, canCreateRecord:() => true, updateCreateCardSubmitState() {},
+        async persistNewRecord(kind, card) {ctx.cards.push(card); return true;}
+    });
+    ctx.toggleDefaultCategory('noun');
+    ctx.chooseCategory(ctx.categoryButtons[1]);
+    vm.runInContext(source.slice(source.indexOf('function parseWordAndDefinition('), source.indexOf('function updateCreateCardSubmitState(')), ctx);
+    vm.runInContext(source.slice(source.indexOf('cardForm.addEventListener("submit",async (e)=>{'), source.indexOf('function renderlanguagebtns(')), ctx);
+    ctx.cardTextInput.value = 'cat=animal';
+    await ctx.cardForm.handlers.submit({preventDefault() {}});
+    assert.deepEqual(Array.from(ctx.categoryList(ctx.cards[0].category)), ['noun', 'verb']);
+    assert.equal(ctx.cardCategory.value, 'noun');
+    assert.equal(ctx.categoryButtons[0].attributes['aria-pressed'], 'true');
+    assert.equal(ctx.categoryButtons[1].attributes['aria-pressed'], 'false');
+    ctx.cardTextInput.value = 'dog=another animal';
+    await ctx.cardForm.handlers.submit({preventDefault() {}});
+    assert.equal(ctx.cards[1].category, 'noun');
+    ctx.showCategoryField = false;
+    ctx.cardCategory.value = '';
+    ctx.updateCategorySelection();
+    assert.equal(ctx.cardCategory.value, '');
+    ctx.cardTextInput.value = 'walk=move';
+    await ctx.cardForm.handlers.submit({preventDefault() {}});
+    assert.equal(ctx.cards[2].category, '');
+    ctx.showCategoryField = true;
+    ctx.updateCategorySelection();
+    assert.equal(ctx.cardCategory.value, 'noun');
+});
+
+test('default categories remain separate per set and follow category renames and deletions', async () => {
+    const {ctx, element} = controller();
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
+    ctx.currentSet = null;
+    ctx.categoriesBySet = {one:['noun', 'verb'], two:['verb', 'other']};
+    ctx.defaultCategoriesBySet = {one:['noun'], two:['verb']};
+    vm.runInContext(source.slice(source.indexOf('function activateSetCategories('), source.indexOf('const categoryAliases =')), ctx);
+    ctx.activateSetCategories('one');
+    assert.equal(ctx.cardCategory.value, 'noun');
+    ctx.activateSetCategories('two');
+    assert.equal(ctx.cardCategory.value, 'verb');
+    ctx.activateSetCategories('one');
+    const editing = ctx.editCategory('noun');
+    element('namePopupInput').value = 'subject';
+    element('namePopupForm').handlers.submit({preventDefault() {}});
+    await editing;
+    assert.deepEqual(Array.from(ctx.getDefaultCategories()), ['subject']);
+    assert.equal(ctx.cardCategory.value, 'subject');
+    ctx.deleteCategory('subject');
+    assert.deepEqual(Array.from(ctx.getDefaultCategories()), []);
+    assert.equal(ctx.cardCategory.value, '');
+    ctx.activateSetCategories('two');
+    assert.equal(ctx.cardCategory.value, 'verb');
 });
 
 test('dragging within the category row saves the new order and preserves the current category', () => {
@@ -506,6 +624,10 @@ test('category colors remain stable across pages and the row always has five fix
     for(let page=0;page<4;page++) {
         assert.equal(ctx.categoryButtonsContainer.style.gridTemplateColumns,'repeat(5, minmax(0, 1fr))');
         for(const button of ctx.categoryButtons)assert.equal(button.style['--category-bg'],ctx.getCategoryColor(button.dataset.category));
+        for (const option of ctx.masterFilter.children) {
+            assert.equal(option.style.backgroundColor, ['all', 'mastered', 'unmastered'].includes(option.value) ? '#FCE4EC' : ctx.getCategoryColor(option.value));
+            assert.equal(option.style.color, '#84373A');
+        }
         const next=ctx.categoryButtonsContainer.children.find(button=>button.className.includes('category-page-next'));
         if(next)next.handlers.click();
     }
@@ -540,7 +662,7 @@ test('plus follows Other, opens category creation, validates names, and disappea
     assert.equal(ctx.categoryButtonsContainer.style.gridTemplateColumns, 'repeat(5, minmax(0, 1fr))');
     const creating = plus.handlers.click();
     assert.equal(element('namePopup').open, true);
-    assert.equal(element('namePopupTitle').textContent, 'Enter category name:');
+    assert.equal(element('namePopupTitle').textContent, 'Enter category:');
     element('namePopupInput').value = 'Noun';
     element('namePopupForm').handlers.submit({ preventDefault() {} });
     assert.equal(element('namePopup').open, true);
@@ -599,7 +721,7 @@ test('right-click Edit renames a category and keeps its cards and selected filte
     ctx.categoryButtonsContainer.handlers.contextmenu({target:{closest:()=>button},preventDefault(){}});
     const editing=element('editCategoryMenuButton').handlers.click();
     assert.equal(element('categoryContextMenu').hidden,true);
-    assert.equal(element('namePopupTitle').textContent,'Rename category:');
+    assert.equal(element('namePopupTitle').textContent,'Edit category:');
     assert.equal(element('namePopupInput').value,'verb');
     element('namePopupInput').value='actions';
     element('namePopupForm').handlers.submit({preventDefault(){}});
@@ -630,11 +752,149 @@ test('category Edit rejects empty, duplicate, reserved and overly long names; Ca
     assert.equal(ctx.saved,undefined);
 });
 
+test('creating a category saves its chosen color and applies it to the category row and filters', async () => {
+    const {ctx, element} = controller();
+    ctx.currentSet = 'one';
+    ctx.categories = [];
+    const creating = ctx.createCategoryFromPlus();
+    assert.equal(element('categoryColorField').hidden, false);
+    element('namePopupInput').value = 'travel';
+    element('categoryColorPicker').value = '#7cb8d0';
+    element('namePopupForm').handlers.submit({preventDefault() {}});
+    await creating;
+    assert.equal(ctx.getCategoryColor('travel'), '#7cb8d0');
+    assert.equal(ctx.categoryButtons[0].style['--category-bg'], '#7cb8d0');
+    assert.equal(ctx.masterFilter.children.find(option => option.value === 'travel').style.backgroundColor, '#7cb8d0');
+    assert.equal(ctx.saved, true);
+    ctx.currentSet = 'two';
+    assert.equal(ctx.getCategoryColor('travel'), '#D6DCC0');
+    ctx.currentSet = 'one';
+    assert.equal(ctx.getCategoryColor('travel'), '#7cb8d0');
+    const language = ctx.requestRecordName('language', () => false);
+    assert.equal(element('categoryColorField').hidden, true);
+    element('namePopupCancel').handlers.click();
+    await language;
+});
+
+test('category labels use textbox pink on backgrounds where the original text is hard to see', () => {
+    const {ctx} = controller();
+    ctx.currentSet = 'one';
+    ctx.categories = ['locative', 'instrumental', 'vocative', 'another'];
+    ctx.categoryColorsBySet = {one:{locative:'#699583', instrumental:'#b9574f', vocative:'#ecd68d', another:'#e3816c'}};
+    ctx.renderCategoryControls();
+    assert.deepEqual(Array.from(ctx.categoryButtons, button => button.style.color), ['#FCE4EC', '#FCE4EC', '#E07A7A', '#FCE4EC']);
+    ctx.chooseCategory(ctx.categoryButtons[0]);
+    assert.equal(ctx.categoryButtons[0].style.color, '#FCE4EC');
+    assert.equal(ctx.categoryButtons[0].style['--category-bg'], '#699583');
+});
+
+test('preset squares select one category color with mouse or keyboard and preserve custom colors', async () => {
+    const {ctx, element} = controller();
+    ctx.currentSet = 'one';
+    ctx.categories = [];
+    const creating = ctx.createCategoryFromPlus();
+    const swatches = element('categoryColorPresets').children;
+    assert.equal(swatches.length, 18);
+    assert.equal(swatches.filter(button => button.attributes['aria-checked'] === 'true').length, 1);
+    swatches[7].handlers.click();
+    assert.equal(element('categoryColorPicker').value, swatches[7].dataset.color);
+    assert.equal(swatches[7].attributes['aria-checked'], 'true');
+    assert.equal(swatches[7].tabIndex, 0);
+    assert.equal(swatches[0].attributes['aria-checked'], 'false');
+    const key = (key, target) => element('categoryColorPresets').handlers.keydown({key, target, preventDefault() {}, stopPropagation() {}});
+    key('ArrowDown', swatches[7]);
+    assert.equal(element('categoryColorPicker').value, swatches[13].dataset.color);
+    key('End', swatches[13]);
+    assert.equal(swatches[17].attributes['aria-checked'], 'true');
+    key('Home', swatches[17]);
+    assert.equal(swatches[0].attributes['aria-checked'], 'true');
+    element('categoryColorPicker').value = '#123456';
+    ctx.updateCategoryColorSelection();
+    assert.equal(swatches.filter(button => button.attributes['aria-checked'] === 'true').length, 0);
+    assert.equal(ctx.saved, undefined);
+    element('namePopupInput').value = 'travel';
+    swatches[7].handlers.click();
+    element('namePopupForm').handlers.submit({preventDefault() {}});
+    await creating;
+    assert.equal(ctx.getCategoryColor('travel'), swatches[7].dataset.color);
+    const editing = ctx.editCategory('travel');
+    assert.equal(swatches[7].attributes['aria-checked'], 'true');
+    swatches[2].handlers.click();
+    element('namePopupCancel').handlers.click();
+    await editing;
+    assert.equal(ctx.getCategoryColor('travel'), swatches[7].dataset.color);
+});
+
+test('Edit preselects the exact existing color, including colors outside the preset palette', async () => {
+    const {ctx, element} = controller();
+    ctx.currentSet = 'one';
+    ctx.categories = ['noun', 'verb', 'travel'];
+    ctx.categoryColorsBySet = {one:{travel:'#123456'}};
+    for (const name of ctx.categories) {
+        const expected = ctx.getCategoryColor(name).toLowerCase();
+        const editing = ctx.editCategory(name);
+        const swatches = element('categoryColorPresets').children;
+        assert.equal(swatches.length, 18);
+        const checked = swatches.filter(button => button.attributes['aria-checked'] === 'true');
+        assert.equal(checked.length, 1);
+        assert.equal(checked[0].dataset.color, expected);
+        assert.equal(checked[0].style['--swatch-color'], expected);
+        assert.equal(checked[0].tabIndex, 0);
+        checked[0].handlers.click();
+        assert.equal(element('categoryColorPicker').value, expected);
+        if (name === 'verb') assert.equal(swatches[17].dataset.color, '#e8d1ba');
+        element('namePopupCancel').handlers.click();
+        await editing;
+        assert.equal(ctx.saved, undefined);
+    }
+});
+
+test('a category color can change without renaming and Cancel preserves the saved color', async () => {
+    const {ctx, element} = controller();
+    ctx.currentSet = 'one';
+    ctx.categories = ['travel'];
+    ctx.categoryColorsBySet = {one:{travel:'#112233'}};
+    ctx.cards = [{setId:'one', category:'travel'}];
+    let editing = ctx.editCategory('travel');
+    assert.equal(element('categoryColorPicker').value, '#112233');
+    element('categoryColorPicker').value = '#abcdef';
+    element('namePopupCancel').handlers.click();
+    await editing;
+    assert.equal(ctx.getCategoryColor('travel'), '#112233');
+    assert.equal(ctx.saved, undefined);
+    editing = ctx.editCategory('travel');
+    element('categoryColorPicker').value = '#abcdef';
+    element('namePopupForm').handlers.submit({preventDefault() {}});
+    await editing;
+    assert.equal(ctx.getCategoryColor('travel'), '#abcdef');
+    assert.equal(ctx.cards[0].category, 'travel');
+    assert.equal(ctx.saved, true);
+});
+
+test('renaming carries the color with the category and deleting clears only that set color', async () => {
+    const {ctx, element} = controller();
+    ctx.currentSet = 'one';
+    ctx.categories = ['verb'];
+    ctx.cards = [{setId:'one', category:'verb'}, {setId:'two', category:'verb'}];
+    ctx.categoryColorsBySet = {one:{verb:'#7cb8d0'}, two:{verb:'#ffaaff'}};
+    const editing = ctx.editCategory('verb');
+    element('namePopupInput').value = 'action';
+    element('namePopupForm').handlers.submit({preventDefault() {}});
+    await editing;
+    assert.equal(ctx.getCategoryColor('action'), '#7cb8d0');
+    assert.equal(ctx.categoryColorsBySet.one.verb, undefined);
+    assert.equal(ctx.cards[0].category, 'action');
+    assert.equal(ctx.cards[1].category, 'verb');
+    ctx.deleteCategory('action');
+    assert.equal(ctx.categoryColorsBySet.one.action, undefined);
+    assert.equal(ctx.categoryColorsBySet.two.verb, '#ffaaff');
+});
+
 test('categories and cleared assignments survive storage save and reload', async () => {
     const values = new Map();
     const window = {};
     const localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`, 'utf8'), { window, localStorage });
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), { window, localStorage });
     const adapter = new window.FlashcardStorageAdapters.LocalStorageAdapter('categories-test', false);
     await adapter.save({
         languages: [{ id: 'lang', name: 'Spanish' }], sets: [{ id: 'set', languageId: 'lang', name: 'Words' }],
@@ -653,7 +913,7 @@ test('a promoted dropdown category retains its saved row position after reload',
     const values=new Map();
     const window={};
     const localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`,'utf8'),{window,localStorage});
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`,'utf8'),{window,localStorage});
     const adapter=new window.FlashcardStorageAdapters.LocalStorageAdapter('category-order-test',false);
     const order=api.rearrange([...api.normalize(),'travel'],'travel','verb',true);
     await adapter.save({settings:{categories:order}});

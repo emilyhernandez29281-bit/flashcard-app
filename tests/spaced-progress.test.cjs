@@ -3,7 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 const context = vm.createContext({});
 vm.runInContext(source.slice(source.indexOf('function getSpacedReviewProgress('), source.indexOf('function renderSpacedProgress(')), context);
 const progress = (...args) => JSON.parse(JSON.stringify(context.getSpacedReviewProgress(...args)));
@@ -84,7 +84,7 @@ test('session progress fills as due cards are rated and starts empty for a new s
     assert.equal(bar.children[1].attributes['aria-valuemax'], '3');
     assert.equal(bar.children[1].attributes['aria-valuenow'], '0');
     assert.equal(bar.children[1].children[0].style.width, '0%');
-    assert.equal(bar.children[2].src, 'tomato.PNG');
+    assert.equal(bar.children[2].src, 'images/artwork/tomato.PNG');
     session.spacedRepetitionQueue.shift();
     bar = session.createSpacedSessionProgress();
     assert.equal(bar.children[1].attributes['aria-valuenow'], '1');

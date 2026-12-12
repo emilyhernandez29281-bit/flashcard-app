@@ -3,7 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 const start = source.indexOf('scrollcards.addEventListener("click", event => {');
 const end = source.indexOf('\nfunction chooseCategory(', start);
 
@@ -166,6 +166,7 @@ test('quiz arrows stay visible and reflect whether navigation is available', () 
     const bubble = {};
     const context = vm.createContext({
         quizState:state, practiceReverseSides:false, scrollcards,
+        getCategoryColor:() => '#7cb8d0',
         practiceShowPronunciation:true, practiceShowCategory:true, normalizeCategory:value => value,
         dogSpeechBubble:bubble,
         dogphoto:{setAttribute() {}},
@@ -173,9 +174,9 @@ test('quiz arrows stay visible and reflect whether navigation is available', () 
         studyCardsInCurrentSet:() => state.queue,
         shuffle:items => items
     });
-    vm.runInContext(source.slice(source.indexOf('function updateQuizSpeech()'), source.indexOf('function setDogMood(')), context);
+    vm.runInContext(source.slice(source.indexOf('function updateQuizSpeech()'), source.indexOf('function updateDogMoodPreviewLabel()')), context);
     vm.runInContext(source.slice(source.indexOf('function categoryList('), source.indexOf('if (!Array.isArray(languages))')), context);
-    vm.runInContext(source.slice(source.indexOf('function renderQuizQuestion()'), source.indexOf('function startQuizSession()')), context);
+    vm.runInContext(source.slice(source.indexOf('function renderQuizQuestion()'), source.indexOf('function startQuizSession(')), context);
     const arrows = () => scrollcards.children.at(-1).children.slice(-3, -1);
     const progress = () => scrollcards.children.at(-1).children.at(-1);
     state.queue[0].pronunciation = '/w?n/';
@@ -209,10 +210,10 @@ test('quiz arrows stay visible and reflect whether navigation is available', () 
     assert.equal(focusedChoice.dataset.quizAnswer, '');
     const mastery = scrollcards.children.at(-1).children[0];
     assert.equal(mastery.className, 'quiz-master-btn');
-    assert.equal(mastery.children[0].src, 'pinkstar.png');
+    assert.equal(mastery.children[0].src, 'images/artwork/pinkstar.png');
     assert.deepEqual(arrows().map(button => button.disabled), [true, true]);
     assert.equal(progress().children[0].textContent, '1 / 2');
-    assert.equal(progress().children[2].src, 'tomato.PNG');
+    assert.equal(progress().children[2].src, 'images/artwork/tomato.PNG');
     assert.equal(progress().children[2].style.left, 'clamp(12px, 0%, calc(100% - 12px))');
     state.index = 1;
     context.renderQuizQuestion();

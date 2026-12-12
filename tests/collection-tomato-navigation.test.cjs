@@ -23,7 +23,7 @@ test('tomatoes switch views when the full vine fits and disable on smaller scree
         } },
         document:{ querySelectorAll:() => tomatoes, body:{ classList:{ contains:() => collectionOpen } } }
     });
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     vm.runInContext(source.slice(source.indexOf('gridViewBtn.addEventListener("click"'), source.indexOf('let historyIndex=')), context);
     for (const tomato of tomatoes) {
         assert.equal(tomato.disabled, false);

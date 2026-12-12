@@ -3,7 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 const handler = source.slice(source.indexOf('backbtn4.addEventListener("click",()=>{'), source.indexOf('backbtn3.addEventListener("click",()=>{'));
 
 function screen(mode, reviewing) {
@@ -26,7 +26,7 @@ function screen(mode, reviewing) {
         hideGoalAchievement() {},
         renderSpacedProgress() { calls.push('summary'); },
         showMainBoardDog() {},
-        showOptionsPage(page) { calls.push(`options-page:${page}`); }
+        showOptionsPage() { calls.push('main-options'); }
     });
     vm.runInContext(handler, context);
     context.backbtn4.click();
@@ -48,8 +48,8 @@ test('back from the spaced summary still returns to options', () => {
     assert.ok(!calls.includes('summary'));
 });
 
-test('quiz back still returns to the second options page', () => {
+test('quiz back returns directly to the main options menu', () => {
     const {calls} = screen('quiz-mode', true);
-    assert.ok(calls.includes('options-page:1'));
+    assert.ok(calls.includes('main-options'));
     assert.ok(!calls.includes('summary'));
 });

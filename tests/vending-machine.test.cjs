@@ -2,7 +2,33 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
+
+test('Rewards provides all snacks for scrolling without machine artwork, prices, or deposit controls', () => {
+    const html = readFileSync(`${__dirname}/../index.html`, 'utf8');
+    const collect = html.slice(html.indexOf('<section id="vendingMachinePanel"'), html.indexOf('<section id="subscriptionPanel"'));
+    assert.match(collect, /<h2 id="snackCollectTitle">Rewards<\/h2>/);
+    assert.doesNotMatch(collect, /Vendingmachinebackground|vending-machine-art|vending-price|vendingTomatoCount|vendingMachineCredit/);
+    const products = [...collect.matchAll(/<div class="vending-product[^>]+>/g)];
+    assert.equal(products.length, 7);
+    assert.equal(products.filter(([tag]) => !/\shidden/.test(tag)).length, 7);
+});
+
+test('Collect opens and closes when all legacy payment controls are absent', () => {
+    const panel = {hidden:true};
+    const button = {addEventListener() {}, focus() {}, setAttribute(name, value) {this[name] = value;}};
+    const ctx = vm.createContext({dogHead:button,
+        mainBoard:{closest:() => ({classList:{toggle() {}}}), classList:{contains:() => false}},
+        document:{body:{classList:{contains:() => false}}, addEventListener() {},
+            getElementById:id => ({vendingMachinePanel:panel, closeVendingMachine:button, subscriptionPanel:{hidden:true}}[id])}});
+    vm.runInContext(source.slice(source.indexOf('const vendingMachinePanel ='), source.indexOf('function saveAppData(){')), ctx);
+    ctx.setVendingMachineOpen(true);
+    assert.equal(panel.hidden, false);
+    assert.equal(button['aria-label'], 'Close Rewards');
+    ctx.setVendingMachineOpen(false);
+    assert.equal(panel.hidden, true);
+    assert.equal(button['aria-label'], 'Open Rewards');
+});
 
 function browsing() {
     const html = readFileSync(`${__dirname}/../index.html`, 'utf8');
@@ -28,85 +54,33 @@ function browsing() {
     return {context,get,products,prices,costs:() => prices.map(price => price.textContent)};
 }
 
-test('arrows reveal all six snacks including boba and keep each tomato price under its item', () => {
-    const {context,get,products,prices,costs} = browsing();
-    assert.deepEqual(costs(), ['3000','2000','2500']);
-    assert.equal(get('vendingPrevious').disabled,true);
-    get('vendingNext').handlers.click();
-    assert.deepEqual(costs(), ['2000','2500','3500']);
-    assert.equal(products[0].hidden,true);
-    assert.equal(products[3].hidden,false);
-    get('vendingNext').handlers.click();
-    assert.deepEqual(costs(), ['2500','3500','1500']);
-    assert.equal(get('vendingNext').disabled,false);
-    get('vendingNext').handlers.click();
-    assert.deepEqual(costs(), ['3500','1500','3000']);
-    assert.equal(get('vendingNext').disabled,true);
-    assert.equal(prices[2]['aria-label'],'Buy Tomato boba for 3000 tomatoes');
-    assert.equal(products[5].hidden,false);
-    prices[2].handlers.click();
-    assert.deepEqual(context.purchases,['Tomato boba']);
-    assert.match(get('vendingProductsStatus').textContent,/Tomato sandwich, 3500 tomatoes/);
-    get('vendingNext').handlers.click();
-    assert.deepEqual(costs(), ['3500','1500','3000']);
-    get('vendingPrevious').handlers.click();
-    get('vendingPrevious').handlers.click();
-    get('vendingPrevious').handlers.click();
-    assert.deepEqual(costs(), ['3000','2000','2500']);
-    assert.equal(context.tomatoes,50);
+test('all rewards are available to native vertical scrolling and keyboard activation', () => {
+    const {get,products,context} = browsing();
+    assert.equal(products.length,7);
+    assert.ok(products.every(product => !product.hidden && product.tabIndex === 0));
+    assert.equal(get('vendingProducts').handlers.wheel,undefined);
+    assert.equal(get('vendingProducts').handlers.keydown,undefined);
+    products[6].handlers.keydown({key:'Enter',preventDefault() {},stopPropagation() {}});
+    assert.deepEqual(context.details,['Tomato slice']);
 });
 
-test('horizontal swipes browse; taps, vertical drags and cancelled gestures do not', () => {
-    const {context,get,costs} = browsing();
+test('scroll drags do not open reward details, while taps still do', () => {
+    const {get,products,context} = browsing();
     const viewport = get('vendingProducts');
-    const down = {pointerId:1,button:0,clientX:100,clientY:100};
-    const swipe = up => {viewport.handlers.pointerdown(down);viewport.handlers.pointerup({...down,...up});};
-    swipe({clientX:50});
-    assert.deepEqual(costs(),['2000','2500','3500']);
-    swipe({clientX:150});
-    assert.deepEqual(costs(),['3000','2000','2500']);
-    swipe({clientX:95});
-    swipe({clientX:60,clientY:170});
+    const down = {pointerId:1,clientX:100,clientY:100};
+    viewport.handlers.pointerdown(down);
+    viewport.handlers.pointermove({...down,clientY:40});
+    viewport.handlers.pointerup();
+    products[0].handlers.click({detail:1});
+    assert.deepEqual(context.details,[]);
+    viewport.handlers.pointerdown(down);
+    viewport.handlers.pointerup();
+    products[0].handlers.click({detail:1});
+    assert.deepEqual(context.details,['Tomato cereal']);
     viewport.handlers.pointerdown(down);
     viewport.handlers.pointercancel();
-    viewport.handlers.pointerup({...down,clientX:30});
-    assert.deepEqual(costs(),['3000','2000','2500']);
-    context.vendingMachinePanel.hidden = true;
-    swipe({clientX:30});
-    assert.deepEqual(costs(),['3000','2000','2500']);
-});
-
-test('keyboard arrows and horizontal trackpad swipes browse without interfering with vertical scrolling', () => {
-    const {get,costs} = browsing();
-    const viewport = get('vendingProducts');
-    let prevented = 0;
-    const event = {preventDefault() {prevented++;},stopPropagation() {}};
-    viewport.handlers.keydown({...event,key:'ArrowRight'});
-    assert.deepEqual(costs(),['2000','2500','3500']);
-    viewport.handlers.wheel({...event,deltaX:30,deltaY:0});
-    assert.deepEqual(costs(),['2500','3500','1500']);
-    viewport.handlers.wheel({...event,deltaX:5,deltaY:50});
-    assert.equal(prevented,2);
-    viewport.handlers.keydown({...event,key:'ArrowLeft'});
-    assert.deepEqual(costs(),['2000','2500','3500']);
-});
-
-test('tapping an item opens details once while swiping never opens; prices still buy', () => {
-    const {get,products,prices,context} = browsing();
-    const viewport = get('vendingProducts');
-    const down = {pointerId:1,button:0,clientX:100,clientY:100,target:{closest:() => products[0]}};
-    viewport.handlers.pointerdown(down);
-    viewport.handlers.pointerup(down);
-    products[0].handlers.click();
-    assert.deepEqual(context.details,['Tomato cereal']);
-    assert.deepEqual(context.purchases,[]);
-    viewport.handlers.pointerdown(down);
-    viewport.handlers.pointerup({...down,clientX:40});
-    products[0].handlers.click();
-    assert.deepEqual(context.details,['Tomato cereal']);
-    assert.deepEqual(context.purchases,[]);
-    prices[2].handlers.click();
-    assert.deepEqual(context.purchases,['Tomato sandwich']);
+    products[0].handlers.click({detail:1});
+    assert.equal(context.details.length,1);
 });
 
 function money(wallet = 50, credit = 0) {

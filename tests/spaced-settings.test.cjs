@@ -3,7 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function element(tag) {
     return {
@@ -12,6 +12,9 @@ function element(tag) {
         addEventListener() {},
         append(...children) { this.children.push(...children); },
         appendChild(child) { this.children.push(child); },
+        querySelector(selector) {
+            return this.children.find(child => child.className?.split(' ').includes(selector.slice(1))) || null;
+        },
         setAttribute(name, value) { this.attributes[name] = value; }
     };
 }
@@ -25,6 +28,7 @@ test('spaced cards use the shared settings and apply reverse, pronunciation and 
         spacedRepetitionSessionTotal:1,
         practiceReverseSides:true, practiceShowPronunciation:true, practiceShowCategory:true,
         practiceTypingEnabled:false, hasProStudyModes:() => true,
+        getCategoryColor:() => '#7cb8d0',
         updateQuizSpeech() {},
         requestAnimationFrame() {}, fitSpacedRepetitionCard() {},
         normalizeCategory:value => value, renderSpacedProgress() {}
@@ -42,6 +46,7 @@ test('spaced cards use the shared settings and apply reverse, pronunciation and 
     assert.equal(reveal.attributes['aria-label'], 'Reveal word');
     const details = panel.children.find(child => child.className === 'practice-card-details');
     assert.deepEqual(details.children.map(child => child.textContent), ['gah-toh', 'noun']);
+    assert.equal(details.children[1].style.backgroundColor, '#7cb8d0');
     assert.match(scrollcards.settings, /settingsbutton\.png/);
     assert.match(scrollcards.settings, /data-practice-reverse aria-pressed="true"/);
     assert.match(scrollcards.settings, /data-practice-setting="pronunciation" aria-pressed="true"/);
@@ -49,7 +54,7 @@ test('spaced cards use the shared settings and apply reverse, pronunciation and 
     const mastery = scrollcards.children.find(child => child.dataset.spacedMaster === '');
     assert.equal(mastery.dataset.cardId, 'a');
     assert.equal(mastery.attributes['aria-pressed'], 'false');
-    assert.equal(mastery.children[0].src, 'pinkstar.png');
+    assert.equal(mastery.children[0].src, 'images/artwork/pinkstar.png');
 });
 
 test('changing spaced settings preserves whether the answer was revealed and keeps settings open', () => {
@@ -158,7 +163,7 @@ for (const preference of ['clock-visible', 'pronunciation', 'category']) {
         const ctx = vm.createContext({
             scrollcards:{addEventListener(type, callback) {handler = callback;}},
             practiceShowTimer:true, practiceShowPronunciation:false, practiceShowCategory:false,
-            practiceTimer:{setVisible(value) {ctx.visible = value;}},
+            practiceTimer:{setVisible(value) {ctx.visible = value;}, start() {ctx.clockStarted = true;}},
             saveCards() {saved = {timer:ctx.practiceShowTimer, pronunciation:ctx.practiceShowPronunciation, category:ctx.practiceShowCategory};},
             refreshStudyCardSettings() {}
         });

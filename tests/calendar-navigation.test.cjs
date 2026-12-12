@@ -2,7 +2,7 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function calendarContext(showMonths = false) {
     const handlers = {};
@@ -63,8 +63,8 @@ test('calendar defaults to the current month and renders only the sleeping bread
     assert.equal(ctx.collectionCalendarMonth, today.getMonth());
     assert.equal(ctx.collectionCalendarYear, today.getFullYear());
     assert.match(ctx.notesContainer.innerHTML, /breadsleeping\.png/);
-    assert.match(ctx.notesContainer.innerHTML, /data-calendar-step="-1"[^>]*><img src="leftcalendarbutton\.png"/);
-    assert.match(ctx.notesContainer.innerHTML, /data-calendar-step="1"[^>]*><img src="rightcalendarbutton\.png"/);
+    assert.match(ctx.notesContainer.innerHTML, /data-calendar-step="-1"[^>]*><img src="images\/artwork\/leftcalendarbutton\.png"/);
+    assert.match(ctx.notesContainer.innerHTML, /data-calendar-step="1"[^>]*><img src="images\/artwork\/rightcalendarbutton\.png"/);
     assert.doesNotMatch(ctx.notesContainer.innerHTML, /realmonthhotdog|collection-month-grid|Back to all months/);
     assert.match(ctx.notesContainer.innerHTML, /<h2 id="selectedCollectionMonth" class="collection-calendar-month-title"/);
     assert.doesNotMatch(ctx.notesContainer.innerHTML, /<select|collection-calendar-year-trigger/);

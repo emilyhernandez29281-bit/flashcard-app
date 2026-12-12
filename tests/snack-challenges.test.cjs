@@ -1,7 +1,45 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-require('../snack-challenges.js');
+require('../implementation/snack-challenges.js');
 const snacks = globalThis.SnackChallenges;
+
+test('reward rings update their fill, centered count and accessible progress after earning and claiming', () => {
+    const vm = require('node:vm');
+    const source = require('node:fs').readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
+    const state = snacks.normalize({reviews:5});
+    const properties = {};
+    const bar = {setAttribute(name, value) {this[name] = value;}};
+    const count = {};
+    const product = {dataset:{name:'Tomato cereal'},
+        style:{setProperty(name, value) {properties[name] = value;}},
+        classList:{toggle(name, value) {product.ready = value;}},
+        querySelector:selector => selector === 'progress' ? bar : count};
+    const ctx = vm.createContext({SnackChallenges:snacks, snackChallenges:state, goalCompletionDates:[],
+        document:{querySelectorAll:() => [product]}});
+    vm.runInContext(source.slice(source.indexOf('function renderVendingSnackProgress()'), source.indexOf('function openSnackDetails(')), ctx);
+    ctx.renderVendingSnackProgress();
+    assert.equal(properties['--snack-progress'], '50%');
+    assert.equal(count.textContent, '5 / 10');
+    assert.equal(bar.value, 5);
+    state.reviews = 10;
+    ctx.renderVendingSnackProgress();
+    assert.equal(properties['--snack-progress'], '100%');
+    assert.equal(product.ready, true);
+    snacks.claim(state, 'Tomato cereal');
+    ctx.renderVendingSnackProgress();
+    assert.equal(properties['--snack-progress'], '0%');
+    assert.equal(count.textContent, '0 / 10');
+});
+
+test('tomato slice can be earned and its challenge starts fresh after sharing', () => {
+    const state = snacks.normalize();
+    for (let i = 0; i < 14; i++) snacks.recordReview(state, '2026-11-20');
+    assert.equal(snacks.claim(state, 'Tomato slice'), false);
+    snacks.recordReview(state, '2026-11-20');
+    assert.equal(snacks.claim(state, 'Tomato slice'), true);
+    assert.equal(snacks.progress(state, 'Tomato slice').current, 0);
+    assert.equal(snacks.claim(state, 'Tomato slice'), false);
+});
 
 test('reviews unlock a treat once, then require fresh work after claiming', () => {
     const state = snacks.normalize();
@@ -55,8 +93,8 @@ test('challenge counters and claimed rewards survive the app storage round trip'
     const fs = require('node:fs');
     const values = new Map();
     const context = vm.createContext({window:{}, localStorage:{getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value)}});
-    vm.runInContext(fs.readFileSync(`${__dirname}/../snack-challenges.js`, 'utf8'), context);
-    vm.runInContext(fs.readFileSync(`${__dirname}/../storage.js`, 'utf8'), context);
+    vm.runInContext(fs.readFileSync(`${__dirname}/../implementation/snack-challenges.js`, 'utf8'), context);
+    vm.runInContext(fs.readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), context);
     const adapter = new context.window.FlashcardStorageAdapters.LocalStorageAdapter('snack-test', false);
     const state = snacks.normalize({reviews:12, days:['2026-11-14'], claimed:{'Tomato cereal':10}});
     await adapter.save({settings:{snackChallenges:state}});
@@ -69,7 +107,7 @@ test('challenge counters and claimed rewards survive the app storage round trip'
 test('snack popup explains earning, blocks early claims, and reveals a reward only once', () => {
     const vm = require('node:vm');
     const fs = require('node:fs');
-    const source = fs.readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = fs.readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     const elements = {};
     const get = id => elements[id] ||= {dataset:{}, handlers:{}, setAttribute(){}, addEventListener(type, fn){this.handlers[type] = fn;}, showModal(){this.open = true;}, close(){this.open = false;}};
     const state = snacks.normalize({reviews:9});
@@ -82,7 +120,7 @@ test('snack popup explains earning, blocks early claims, and reveals a reward on
         setDogFrame(){}, saveAppData(){saves++;}
     });
     vm.runInContext(source.slice(source.indexOf('function renderVendingSnackProgress()'), source.indexOf('const vendingMachinePanel =')), context);
-    const product = {dataset:{name:'Tomato cereal'}, querySelector:() => ({getAttribute:() => 'tomatocereal.png'})};
+    const product = {dataset:{name:'Tomato cereal'}, querySelector:() => ({getAttribute:() => 'images/artwork/tomatocereal.png'})};
     context.openSnackDetails(product);
     assert.equal(get('snackDetails').open, true);
     assert.equal(get('snackName').textContent, 'Tomato cereal');

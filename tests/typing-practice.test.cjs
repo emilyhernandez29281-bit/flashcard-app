@@ -2,7 +2,7 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function element() {
     return {
@@ -37,7 +37,7 @@ function setup(pro = true, reverse = false) {
         setTimeout(callback, delay) { timers.push({callback, delay}); },
         moveToNextValidCard() { advances.push('next'); }
     });
-    vm.runInContext(source.slice(source.indexOf('function updateQuizSpeech()'), source.indexOf('function setDogMood(')), context);
+    vm.runInContext(source.slice(source.indexOf('function updateQuizSpeech()'), source.indexOf('function updateDogMoodPreviewLabel()')), context);
     vm.runInContext(source.slice(source.indexOf('function practiceSettingsMarkup('), source.indexOf('function renderstudyCards(')), context);
     const reveal = element();
     reveal.click = () => { if (!reveal.disabled) context.revealTypedAnswer(container); };
