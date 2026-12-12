@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 function setup() {
     const window = { dispatchEvent() {} };
-    vm.runInNewContext(readFileSync(`${__dirname}/../account-limits.js`, 'utf8'), {
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/account-limits.js`, 'utf8'), {
         window, CustomEvent: class {},
     });
     return window.accountLimits;

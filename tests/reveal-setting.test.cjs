@@ -2,7 +2,7 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 test('Reveal stays the base session while alternative modes are selected and deselected', () => {
     let mode = 'reveal';

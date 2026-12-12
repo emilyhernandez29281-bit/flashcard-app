@@ -3,24 +3,24 @@
     const HOUR = 60 * 60 * 1000;
     // Align the visible art despite the different transparent margins in each PNG.
     const happyMoods = [
-        {src:"happydog1.png", top:-93, feeling:"ready for a little study time"},
-        {src:"happydog2.png", top:-71, feeling:"perking up"},
-        {src:"happydog3.png", top:-73.2, feeling:"cheerful"},
-        {src:"happydog4.png", top:-97.4, feeling:"happy"},
-        {src:"happydog5.png", top:-88.6, feeling:"delighted"},
-        {src:"stunneddog6.png", top:-75.4, feeling:"wonderfully surprised"},
-        {src:"hearteyesdog7.png", top:-82, feeling:"full of love"},
-        {src:"happykissydog8.png", top:-84.2, feeling:"so happy, sending you kisses"}
+        {src:"images/artwork/happydog1.png", top:-93, feeling:"ready for a little study time"},
+        {src:"images/artwork/happydog2.png", top:-71, feeling:"perking up"},
+        {src:"images/artwork/happydog3.png", top:-73.2, feeling:"cheerful"},
+        {src:"images/artwork/happydog4.png", top:-97.4, feeling:"happy"},
+        {src:"images/artwork/happydog5.png", top:-88.6, feeling:"delighted"},
+        {src:"images/artwork/stunneddog6.png", top:-75.4, feeling:"wonderfully surprised"},
+        {src:"images/artwork/hearteyesdog7.png", top:-82, feeling:"full of love"},
+        {src:"images/artwork/happykissydog8.png", top:-84.2, feeling:"so happy, sending you kisses"}
     ];
     const upsetMoods = [
-        {src:"upsetdog1.png", width:323.80, left:91.88, top:-8.54, feeling:"a little hungry"},
-        {src:"upsetdog2.png", width:322.91, left:92.31, top:-9.82, feeling:"hungry and missing you"},
-        {src:"upsetdog4.png", width:324.33, left:91.35, top:-11.08, feeling:"sad and hungry"},
-        {src:"upsetdog5.png", width:326.83, left:89.70, top:-7.60, feeling:"very hungry"},
-        {src:"upsetdog6.png", width:322.91, left:92.31, top:-10.79, feeling:"very upset and hungry"},
-        {src:"upsetdog7.png", width:325.92, left:91.77, top:-10.05, feeling:"really missing study time with you"},
-        {src:"dizzydog (1).png", width:330, left:90, top:-53.4, feeling:"dizzy and very hungry"},
-        {src:"upsetdog8.png", width:324.10, left:91.45, top:-9.95, feeling:"ready for a meal with an empty tummy"}
+        {src:"images/artwork/upsetdog1.png", width:323.80, left:91.88, top:-8.54, feeling:"a little hungry"},
+        {src:"images/artwork/upsetdog2.png", width:322.91, left:92.31, top:-9.82, feeling:"hungry and missing you"},
+        {src:"images/artwork/upsetdog4.png", width:324.33, left:91.35, top:-11.08, feeling:"sad and hungry"},
+        {src:"images/artwork/upsetdog5.png", width:326.83, left:89.70, top:-7.60, feeling:"very hungry"},
+        {src:"images/artwork/upsetdog6.png", width:322.91, left:92.31, top:-10.79, feeling:"very upset and hungry"},
+        {src:"images/artwork/upsetdog7.png", width:325.92, left:91.77, top:-10.05, feeling:"really missing study time with you"},
+        {src:"images/artwork/dizzydog (1).png", width:330, left:90, top:-53.4, feeling:"dizzy and very hungry"},
+        {src:"images/artwork/upsetdog8.png", width:324.10, left:91.45, top:-9.95, feeling:"ready for a meal with an empty tummy"}
     ];
     function mood(value, happyMood = 0) {
         const level = Math.max(0, Math.min(100, Number(value) || 0));

@@ -1,6 +1,6 @@
 # Sandbox checkout setup
 
-The deployed function is named `create_checkout` (underscore), as used in `billing.js`. Keep that existing deployed name when updating its code. The local folder name predates deployment.
+The deployed function is named `create_checkout` (underscore), as used in `implementation/billing.js`. Keep that existing deployed name when updating its code. The local folder name predates deployment.
 
 Sandbox sessions explicitly set `managed_payments[enabled]=false` to use standard Checkout even if Managed Payments is the account default. Choose the production payment/tax setup separately before launch.
 

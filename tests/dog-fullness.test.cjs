@@ -2,12 +2,12 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
-require('../dog-fullness.js');
+require('../implementation/dog-fullness.js');
 const fullness = globalThis.DogFullness;
 const DAY = 86400000;
 const HOUR = DAY / 24;
 const now = 10 * DAY;
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 test('the same practice restores less fullness on a bigger-appetite day', () => {
     function study(appetiteRoll) {
@@ -47,8 +47,8 @@ test('surprise feasts still fill all hearts on a bigger-appetite day', () => {
 });
 
 test('a full dog can display any of the eight happy expressions', () => {
-    const names = ['happydog1.png', 'happydog2.png', 'happydog3.png', 'happydog4.png',
-        'happydog5.png', 'stunneddog6.png', 'hearteyesdog7.png', 'happykissydog8.png'];
+    const names = ['images/artwork/happydog1.png', 'images/artwork/happydog2.png', 'images/artwork/happydog3.png', 'images/artwork/happydog4.png',
+        'images/artwork/happydog5.png', 'images/artwork/stunneddog6.png', 'images/artwork/hearteyesdog7.png', 'images/artwork/happykissydog8.png'];
     names.forEach((name, index) => {
         const mood = fullness.mood(100, index);
         assert.equal(mood.src, name);
@@ -66,39 +66,39 @@ test('reaching full selects a happy expression that persists until hunger drops'
     assert.equal(state.level, 100);
     assert.equal(state.happyMood, 7);
     const restored = fullness.normalize(JSON.parse(JSON.stringify(state)), 0, now);
-    assert.equal(fullness.mood(fullness.level(restored, now + 1), restored.happyMood).src, 'happykissydog8.png');
-    assert.equal(fullness.mood(fullness.level(restored, now + 59999), restored.happyMood).src, 'happykissydog8.png');
-    assert.equal(fullness.mood(fullness.level(restored, now + 60000), restored.happyMood).src, 'upsetdog1.png');
+    assert.equal(fullness.mood(fullness.level(restored, now + 1), restored.happyMood).src, 'images/artwork/happykissydog8.png');
+    assert.equal(fullness.mood(fullness.level(restored, now + 59999), restored.happyMood).src, 'images/artwork/happykissydog8.png');
+    assert.equal(fullness.mood(fullness.level(restored, now + 60000), restored.happyMood).src, 'images/artwork/upsetdog1.png');
     restored.workSinceGoal = 1;
     fullness.reward(restored, 'goal', now + 60000, () => 0);
     assert.equal(restored.happyMood, 0);
-    assert.equal(fullness.mood(restored.level, restored.happyMood).src, 'happydog1.png');
+    assert.equal(fullness.mood(restored.level, restored.happyMood).src, 'images/artwork/happydog1.png');
 });
 
 test('every level below full uses the progressively worsening upset sequence', () => {
-    const names = ['upsetdog1.png', 'upsetdog2.png', 'upsetdog4.png', 'upsetdog5.png',
-        'upsetdog6.png', 'upsetdog7.png', 'dizzydog (1).png', 'upsetdog8.png'];
+    const names = ['images/artwork/upsetdog1.png', 'images/artwork/upsetdog2.png', 'images/artwork/upsetdog4.png', 'images/artwork/upsetdog5.png',
+        'images/artwork/upsetdog6.png', 'images/artwork/upsetdog7.png', 'images/artwork/dizzydog (1).png', 'images/artwork/upsetdog8.png'];
     for (let index = 0; index < 8; index++) {
         const mood = fullness.mood(99.99 - index * 12.5);
         assert.equal(mood.src, names[index]);
         assert.ok(readFileSync(`${__dirname}/../${mood.src}`).length > 0);
         assert.equal(mood.stage, 8 - index);
     }
-    assert.equal(fullness.mood(99.999, 7).src, 'upsetdog1.png');
-    assert.equal(fullness.mood(50, 7).src, 'upsetdog6.png');
-    assert.equal(fullness.mood(0).src, 'upsetdog8.png');
-    assert.equal(fullness.mood(-20).src, 'upsetdog8.png');
+    assert.equal(fullness.mood(99.999, 7).src, 'images/artwork/upsetdog1.png');
+    assert.equal(fullness.mood(50, 7).src, 'images/artwork/upsetdog6.png');
+    assert.equal(fullness.mood(0).src, 'images/artwork/upsetdog8.png');
+    assert.equal(fullness.mood(-20).src, 'images/artwork/upsetdog8.png');
     const stages = Array.from({length:1001}, (_, i) => fullness.mood(i / 10).stage);
     for (let i = 1; i < stages.length; i++) assert.ok(stages[i] >= stages[i - 1]);
 });
 
 test('studying advances the expression and elapsed hunger takes it back through the stages', () => {
     const state = fullness.normalize({level:80, updatedAt:now}, 0, now);
-    assert.equal(fullness.mood(fullness.level(state, now)).src, 'upsetdog2.png');
+    assert.equal(fullness.mood(fullness.level(state, now)).src, 'images/artwork/upsetdog2.png');
     for (let i = 0; i < 5; i++) fullness.reward(state, 'review', now, () => 0.999);
-    assert.equal(fullness.mood(fullness.level(state, now)).src, 'upsetdog1.png');
-    assert.equal(fullness.mood(fullness.level(state, now + 4 * HOUR)).src, 'upsetdog4.png');
-    assert.equal(fullness.mood(fullness.level(state, now + 20 * HOUR)).src, 'upsetdog8.png');
+    assert.equal(fullness.mood(fullness.level(state, now)).src, 'images/artwork/upsetdog1.png');
+    assert.equal(fullness.mood(fullness.level(state, now + 4 * HOUR)).src, 'images/artwork/upsetdog4.png');
+    assert.equal(fullness.mood(fullness.level(state, now + 20 * HOUR)).src, 'images/artwork/upsetdog8.png');
 });
 
 test('menu emotion updates the head and its alignment without replacing practice or sign-in poses', () => {
@@ -110,19 +110,19 @@ test('menu emotion updates the head and its alignment without replacing practice
     const ctx = vm.createContext({DogFullness:fullness, dogFullness:{happyMood:7},
         document:{body:{classList:{contains:() => locked}}},
         options:{classList:{contains:() => menuHidden}},
-        dogphoto:dog, dogHead:{}, dogLegs:{}, dogSpeechBubble:{hidden:true}, dogFrames:[{legs:'Dogleg1.png'}]});
+        dogphoto:dog, dogHead:{}, dogLegs:{}, dogSpeechBubble:{hidden:true}, dogFrames:[{legs:'images/artwork/Dogleg1.png'}]});
     vm.runInContext(source.slice(source.indexOf('function renderDogHungerMood('), source.indexOf('function renderDogFullness()')), ctx);
     ctx.renderDogHungerMood(99);
-    assert.equal(ctx.dogHead.src, 'upsetdog1.png');
+    assert.equal(ctx.dogHead.src, 'images/artwork/upsetdog1.png');
     assert.equal(properties['--head-top'], '-8.54px');
     ctx.renderDogHungerMood(100);
-    assert.equal(ctx.dogHead.src, 'happykissydog8.png');
+    assert.equal(ctx.dogHead.src, 'images/artwork/happykissydog8.png');
     assert.equal(dog['data-hunger-mood'], '16');
     assert.match(dog['aria-label'], /sending you kisses/);
     assert.equal(ctx.dogSpeechBubble.hidden, false);
     assert.equal(parseFloat(properties['--head-top']) + 720 * 330 / 3000, -5);
     ctx.renderDogHungerMood(0);
-    assert.equal(ctx.dogHead.src, 'upsetdog8.png');
+    assert.equal(ctx.dogHead.src, 'images/artwork/upsetdog8.png');
     assert.equal(properties['--head-width'], '324.1px');
     assert.equal(properties['--head-left'], '91.45px');
     assert.equal(properties['--head-top'], '-9.95px');
@@ -156,9 +156,9 @@ test('opening each practice mode starts with the same real hunger head and align
             const ctx = vm.createContext({DogFullness:{mood:fullness.mood, level:() => level}, dogFullness:{happyMood:7},
                 currentLanguage:'en', currentSet:null, document:{body:{classList:{contains:() => false}}},
                 options:{classList}, mainBoard:{classList}, scrollcards:{classList}, backbtn4:{classList}, ketchupMeterContainer:{classList},
-                dogHead:{}, dogLegs:{}, dogFrames:[{legs:'Dogleg1.png'}], dogSpeechBubble:{},
+                dogHead:{}, dogLegs:{}, dogFrames:[{legs:'images/artwork/Dogleg1.png'}], dogSpeechBubble:{},
                 dogphoto:{classList, style:{setProperty(name, value) {properties[name] = value;}}, setAttribute() {}},
-                hideMasteredAnimation() {}, hideGoalAchievement() {}, setDogFrame() {ctx.dogHead.src = 'Doghead1.png';}});
+                hideMasteredAnimation() {}, hideGoalAchievement() {}, setDogFrame() {ctx.dogHead.src = 'images/artwork/Doghead1.png';}});
             vm.runInContext(source.slice(source.indexOf('function renderDogHungerMood('), source.indexOf('function renderDogFullness()')), ctx);
             vm.runInContext(source.slice(source.indexOf('function openStudyArea('), source.indexOf('function cardsInCurrentSet()')), ctx);
             ctx.renderDogHungerMood(level);
@@ -235,8 +235,8 @@ test('fullness survives storage normalization and reload with its original times
     const values = new Map();
     const ctx = vm.createContext({window:{}, localStorage:{
         getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value)}});
-    vm.runInContext(readFileSync(`${__dirname}/../dog-fullness.js`, 'utf8'), ctx);
-    vm.runInContext(readFileSync(`${__dirname}/../storage.js`, 'utf8'), ctx);
+    vm.runInContext(readFileSync(`${__dirname}/../implementation/dog-fullness.js`, 'utf8'), ctx);
+    vm.runInContext(readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), ctx);
     const adapter = new ctx.window.FlashcardStorageAdapters.LocalStorageAdapter('fullness-test', false);
     const appetiteDate = fullness.normalize(null, 0, now).appetiteDate;
     await adapter.save({settings:{dogFullness:{level:47, updatedAt:now, happyMood:6, appetiteDate, appetiteMultiplier:0.8}}});
@@ -280,7 +280,7 @@ test('preview slider changes the displayed hearts and mood without saving or cha
     });
     vm.runInContext(source.slice(source.indexOf('function renderDogFullness()'), source.indexOf('function rewardDogFullness(')), ctx);
     vm.runInContext(source.slice(source.indexOf('function updateDogMoodPreviewLabel()'), source.indexOf('function showMainBoardDog()')), ctx);
-    for (const [level, name] of [[100,'happykissydog8.png'], [99,'upsetdog1.png'], [50,'upsetdog6.png'], [0,'upsetdog8.png']]) {
+    for (const [level, name] of [[100,'images/artwork/happykissydog8.png'], [99,'images/artwork/upsetdog1.png'], [50,'images/artwork/upsetdog6.png'], [0,'images/artwork/upsetdog8.png']]) {
         ctx.previewDogMood(level);
         assert.equal(panel.hidden, false);
         assert.equal(meter['aria-valuenow'], String(level));

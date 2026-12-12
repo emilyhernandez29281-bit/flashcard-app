@@ -57,13 +57,13 @@ const signOutButton = document.getElementById("signOutButton");
 // Adjust these values to fine-tune each frame on the main board.
 // left: move right (+) or left (-); top: move down (+) or up (-).
 const dogFrames = [
-    { head: "Doghead1.png", legs: "Dogleg1.png",  headWidth: 330, headLeft: 90, headTop: -5,  legsWidth: 240, legsLeft: 135, legsTop: 417 },
-    { head: "Doghead2.png", legs: "Dogleg2.png",  headWidth: 330, headLeft: 90, headTop: 0,  legsWidth: 240, legsLeft: 135, legsTop: 417 },
-    { head: "Doghead3.png", legs: "Dogleg3.png",  headWidth: 330, headLeft: 90, headTop: -10,  legsWidth: 240, legsLeft: 135, legsTop: 416 },
-    { head: "Doghead4.png", legs: "Doglegs4.png", headWidth: 330, headLeft: 90, headTop: -19, legsWidth: 240, legsLeft: 135, legsTop: 416 },
-    { head: "Doghead5.png", legs: "Dogleg5.png",  headWidth: 330, headLeft: 95, headTop: -10,  legsWidth: 240, legsLeft: 135, legsTop: 416 },
-    { head: "Doghead6.png", legs: "Dogleg6.png",  headWidth: 330, headLeft: 90, headTop: -15,  legsWidth: 240, legsLeft: 135, legsTop: 416 },
-    { head: "Doghead7.png", legs: "Doglegs7.png", headWidth: 360, headLeft: 90, headTop: -84, legsWidth: 260, legsLeft: 130, legsTop: 405 }
+    { head: "images/artwork/Doghead1.png", legs: "images/artwork/Dogleg1.png",  headWidth: 330, headLeft: 90, headTop: -5,  legsWidth: 240, legsLeft: 135, legsTop: 417 },
+    { head: "images/artwork/Doghead2.png", legs: "images/artwork/Dogleg2.png",  headWidth: 330, headLeft: 90, headTop: 0,  legsWidth: 240, legsLeft: 135, legsTop: 417 },
+    { head: "images/artwork/Doghead3.png", legs: "images/artwork/Dogleg3.png",  headWidth: 330, headLeft: 90, headTop: -10,  legsWidth: 240, legsLeft: 135, legsTop: 416 },
+    { head: "images/artwork/Doghead4.png", legs: "images/artwork/Doglegs4.png", headWidth: 330, headLeft: 90, headTop: -19, legsWidth: 240, legsLeft: 135, legsTop: 416 },
+    { head: "images/artwork/Doghead5.png", legs: "images/artwork/Dogleg5.png",  headWidth: 330, headLeft: 95, headTop: -10,  legsWidth: 240, legsLeft: 135, legsTop: 416 },
+    { head: "images/artwork/Doghead6.png", legs: "images/artwork/Dogleg6.png",  headWidth: 330, headLeft: 90, headTop: -15,  legsWidth: 240, legsLeft: 135, legsTop: 416 },
+    { head: "images/artwork/Doghead7.png", legs: "images/artwork/Doglegs7.png", headWidth: 360, headLeft: 90, headTop: -84, legsWidth: 260, legsLeft: 130, legsTop: 405 }
 ];
 const dogSpeechBubble = document.getElementById("dogSpeechBubble");
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -219,7 +219,7 @@ function playMasteredAnimation(onComplete) {
     };
     masteredGif.onerror = finish;
     masteryTimer = window.setTimeout(finish, 10000);
-    masteredGif.src = `masteredgiff.gif?play=${Date.now()}`;
+    masteredGif.src = `images/artwork/masteredgiff.gif?play=${Date.now()}`;
 }
 const returnToOptionsBtn = document.getElementById("returnToOptionsBtn");
 const keepPracticingBtn = document.getElementById("keepPracticingBtn");
@@ -523,7 +523,7 @@ function updateDogMoodPreviewLabel() {
     dogMoodPreviewButton.textContent = active ? "Close mood preview" : "Preview hunger moods";
     dogMoodPreviewButton.setAttribute("aria-expanded", String(active));
     dogMoodPreviewOutput.textContent = active
-        ? `${Math.round(dogMoodPreviewLevel)}% full · ${DogFullness.mood(dogMoodPreviewLevel, dogFullness.happyMood).src.replace(".png", "")}`
+        ? `${Math.round(dogMoodPreviewLevel)}% full · ${DogFullness.mood(dogMoodPreviewLevel, dogFullness.happyMood).src.replace("images/artwork/", "").replace(".png", "")}`
         : "";
 }
 
@@ -1451,7 +1451,7 @@ function renderQuizQuestion() {
     mastery.setAttribute("aria-pressed", "false");
     mastery.title = "Mark as mastered";
     const masteryStar = document.createElement("img");
-    masteryStar.src = "pinkstar.png";
+    masteryStar.src = "images/artwork/pinkstar.png";
     masteryStar.alt = "";
     mastery.appendChild(masteryStar);
     panel.appendChild(mastery);
@@ -1509,14 +1509,14 @@ function renderQuizQuestion() {
     back.className = "quiz-nav-btn quiz-back-btn";
     back.dataset.quizBack = "";
     back.setAttribute("aria-label", "Previous question");
-    back.innerHTML = '<img src="spoon.png" alt="">';
+    back.innerHTML = '<img src="images/artwork/spoon.png" alt="">';
     back.disabled = quizState.index === 0;
     const next = document.createElement("button");
     next.type = "button";
     next.className = "quiz-nav-btn quiz-next-btn";
     next.dataset.quizNext = "";
     next.setAttribute("aria-label", quizState.index + 1 === quizState.queue.length ? "View results" : "Next question");
-    next.innerHTML = '<img src="fork.png" alt="">';
+    next.innerHTML = '<img src="images/artwork/fork.png" alt="">';
     next.disabled = !previousAnswer;
     const answeredCount = quizState.results.filter(Boolean).length;
     const progressBar = document.createElement("div");
@@ -1536,7 +1536,7 @@ function renderQuizQuestion() {
     progressTrack.appendChild(progressFill);
     const progressTomato = document.createElement("img");
     progressTomato.className = "quiz-progress-tomato";
-    progressTomato.src = "tomato.PNG";
+    progressTomato.src = "images/artwork/tomato.PNG";
     progressTomato.alt = "";
     progressTomato.style.left = `clamp(12px, ${answeredCount / quizState.queue.length * 100}%, calc(100% - 12px))`;
     progressBar.append(progress, progressTrack, progressTomato);
@@ -1598,7 +1598,7 @@ function renderSpacedRepetitionCard(revealed = false) {
     reveal.setAttribute("aria-label", practiceReverseSides ? "Reveal word" : "Reveal definition");
     reveal.hidden = revealed;
     const revealImage = document.createElement("img");
-    revealImage.src = "revealbone.png";
+    revealImage.src = "images/artwork/revealbone.png";
     revealImage.alt = "";
     revealImage.addEventListener("load", fitSpacedRepetitionCard);
     const revealBone = document.createElement("span");
@@ -1651,7 +1651,7 @@ function renderSpacedRepetitionCard(revealed = false) {
         const typingInput = panel.querySelector(".practice-typing-input");
         if (typingInput && review) typingInput.value = review.typedAnswer;
     }
-    for (const [direction, label, asset] of [[-1, "Previous card", "spoon.png"], [1, "Next card", "fork.png"]]) {
+    for (const [direction, label, asset] of [[-1, "Previous card", "images/artwork/spoon.png"], [1, "Next card", "images/artwork/fork.png"]]) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = `quiz-nav-btn spaced-nav-btn ${direction === -1 ? "spaced-back-btn" : "spaced-next-btn"}`;
@@ -1679,7 +1679,7 @@ function renderSpacedRepetitionCard(revealed = false) {
     mastery.setAttribute("aria-label", card.status === "mastered" ? "Mark as not mastered" : "Mark as mastered");
     mastery.setAttribute("aria-pressed", String(card.status === "mastered"));
     const masteryStar = document.createElement("img");
-    masteryStar.src = card.status === "mastered" ? "goldstar.png" : "pinkstar.png";
+    masteryStar.src = card.status === "mastered" ? "images/artwork/goldstar.png" : "images/artwork/pinkstar.png";
     masteryStar.className = "master-scrollcardstar-img";
     masteryStar.alt = "";
     mastery.appendChild(masteryStar);
@@ -1714,7 +1714,7 @@ function createSpacedSessionProgress() {
     track.appendChild(fill);
     const tomato = document.createElement("img");
     tomato.className = "quiz-progress-tomato";
-    tomato.src = "tomato.PNG";
+    tomato.src = "images/artwork/tomato.PNG";
     tomato.alt = "";
     tomato.style.left = `clamp(12px, ${percent}%, calc(100% - 12px))`;
     progress.append(label, track, tomato);
@@ -1748,7 +1748,7 @@ function toggleSpacedMastery(button) {
     };
     spacedMasteryPending = pending;
     card.status = "mastered";
-    button.querySelector("img").src = "goldstar.png";
+    button.querySelector("img").src = "images/artwork/goldstar.png";
     button.classList.add("active-mastered");
     button.setAttribute("aria-label", "Mark as not mastered");
     button.setAttribute("aria-pressed", "true");
@@ -1849,7 +1849,7 @@ scrollcards.addEventListener("click", event => {
         const pending = {card, previousStatus:card.status, state:quizState};
         quizMasteryPending = pending;
         card.status = "mastered";
-        quizMaster.querySelector("img").src = "goldstar.png";
+        quizMaster.querySelector("img").src = "images/artwork/goldstar.png";
         quizMaster.classList.add("active-mastered");
         quizMaster.setAttribute("aria-label", `Mark ${card.word} as not mastered`);
         quizMaster.setAttribute("aria-pressed", "true");
@@ -3491,7 +3491,7 @@ function practiceSettingsMarkup(quizOnly = false, spacedOnly = false) {
     const modeSelected = quizSession ? revealSelected : (revealSession || spacedSession) && quizOnly;
     return `
         <button type="button" class="settings-btn" aria-label="Open practice settings" aria-expanded="false" aria-controls="practiceSettingsPanel">
-            <img src="settingsbutton.png" alt="">
+            <img src="images/artwork/settingsbutton.png" alt="">
         </button>
         <div id="practiceSettingsPanel" class="practice-settings-panel" hidden>
             <button type="button" class="practice-reverse-toggle" aria-label="Reverse cards" title="Reverse cards" data-practice-reverse aria-pressed="${practiceReverseSides}">
@@ -3649,7 +3649,7 @@ function renderstudyCards(cardId){
         ${practiceSettingsMarkup()}
         <button type="button" class="reveal-btn" aria-label="Reveal ${answerLabel}">
         <span class="reveal-bone">
-            <img src="revealoptionbutton.png" id="revealthiscard" alt="">
+            <img src="images/artwork/revealoptionbutton.png" id="revealthiscard" alt="">
         </span>
         </button>
         ${practiceDetails.length ? `<div class="practice-card-details" data-detail-count="${practiceDetails.length}">${practiceDetails.join("")}</div>` : ""}
@@ -3658,16 +3658,16 @@ function renderstudyCards(cardId){
             aria-pressed="${card.status === "mastered"}">
     <img
         src="${card.status === "mastered"
-            ? "goldstar.png"
-            : "pinkstar.png"}"
+            ? "images/artwork/goldstar.png"
+            : "images/artwork/pinkstar.png"}"
         class="master-scrollcardstar-img"
         alt="mastery star">
 </button>
         <button type="button" class="nextcard-btn">
-        <img src="fork.png" id="nextfork" alt="fork">
+        <img src="images/artwork/fork.png" id="nextfork" alt="fork">
         </button>
         <button type="button" class="previouscard-btn">
-        <img src="spoon.png" id="prevspoon" alt="spoon">
+        <img src="images/artwork/spoon.png" id="prevspoon" alt="spoon">
 </button>`
         const pronunciationText = cardDiv.querySelector(".practice-card-pronunciation");
         if (pronunciationText) pronunciationText.textContent = card.pronunciation;
@@ -3691,18 +3691,18 @@ function renderstudyCards(cardId){
 
 function showPracticeCalendar() {
     const months = [
-        ["January", "January.png"],
-        ["February", "Feburary.png"],
-        ["March", "March.png"],
-        ["April", "April.png"],
-        ["May", "May.png"],
-        ["June", "June.png"],
-        ["July", "July.png"],
-        ["August", "August.png"],
-        ["September", "September.png"],
-        ["October", "October.png"],
-        ["November", "November.png"],
-        ["December", "December.png"]
+        ["January", "images/artwork/January.png"],
+        ["February", "images/artwork/Feburary.png"],
+        ["March", "images/artwork/March.png"],
+        ["April", "images/artwork/April.png"],
+        ["May", "images/artwork/May.png"],
+        ["June", "images/artwork/June.png"],
+        ["July", "images/artwork/July.png"],
+        ["August", "images/artwork/August.png"],
+        ["September", "images/artwork/September.png"],
+        ["October", "images/artwork/October.png"],
+        ["November", "images/artwork/November.png"],
+        ["December", "images/artwork/December.png"]
     ];
 
     scrollcards.innerHTML = `
@@ -3932,7 +3932,7 @@ scrollcards.addEventListener("click", (e) => {
     scrollcards.innerHTML = `
         <div class="selected-calendar" aria-label="${month} calendar">
             <div class="calendar-sheet">
-                <img src="calendar.png" alt="">
+                <img src="images/artwork/calendar.png" alt="">
                 <h2 class="selected-calendar-month">${month}</h2>
                 <div class="calendar-days">${dayNumbers}</div>
             </div>
@@ -4094,7 +4094,7 @@ scrollcards.addEventListener("click", (e) => {
 
     card.status = "mastered";
     btn.innerHTML = `
-        <img src="goldstar.png" class="master-scrollcardstar-img" alt="mastery star">
+        <img src="images/artwork/goldstar.png" class="master-scrollcardstar-img" alt="mastery star">
     `;
     btn.classList.add("active-mastered");
     btn.setAttribute("aria-label", "Mark as not mastered");
@@ -4279,7 +4279,7 @@ function meterComplete() {
     ketchupMeterContainer.classList.add("hidden-meter");
     currentDogIndex = 0;
     setDogFrame(currentDogIndex);
-    achievementGif.src = `rainingtomatoes.gif?play=${Date.now()}`;
+    achievementGif.src = `images/artwork/rainingtomatoes.gif?play=${Date.now()}`;
     goalAchievement.hidden = false;
 
 }
@@ -4385,9 +4385,9 @@ function renderSpacedProgress() {
     panel.setAttribute("aria-label", "Spaced repetition progress for this set");
     panel.innerHTML = `
         <div class="review-progress-counts">
-            <button type="button" class="review-progress-stat" data-spaced-new aria-label="Study new cards (${stats.newCards} new)" ${stats.newCards ? "" : "disabled"}><span class="review-progress-label">New</span><img src="newimage.png" alt=""><strong>${stats.newCards}</strong></button>
-            <button type="button" class="review-progress-stat" aria-label="Review available cards (${stats.due} due now)" ${stats.newCards + stats.due ? "" : "disabled"}><span class="review-progress-label">Due now</span><img src="duenowimage.png" alt=""><strong>${stats.due}</strong></button>
-            <span><span class="review-progress-label">Scheduled</span><img src="scheduledimage.png" alt=""><strong>${stats.scheduled}</strong></span>
+            <button type="button" class="review-progress-stat" data-spaced-new aria-label="Study new cards (${stats.newCards} new)" ${stats.newCards ? "" : "disabled"}><span class="review-progress-label">New</span><img src="images/artwork/newimage.png" alt=""><strong>${stats.newCards}</strong></button>
+            <button type="button" class="review-progress-stat" aria-label="Review available cards (${stats.due} due now)" ${stats.newCards + stats.due ? "" : "disabled"}><span class="review-progress-label">Due now</span><img src="images/artwork/duenowimage.png" alt=""><strong>${stats.due}</strong></button>
+            <span><span class="review-progress-label">Scheduled</span><img src="images/artwork/scheduledimage.png" alt=""><strong>${stats.scheduled}</strong></span>
         </div>`;
     if (stats.nextDue !== null) {
         const next = document.createElement("p");
@@ -4543,10 +4543,10 @@ function renderCards(filterCategory="all", { preserveTableScroll = false } = {})
             </span>
           </button>
          <button class="master-toggle-btn ${card.status === "mastered" ? "active-mastered" : ""}">
-         <img src="${card.status === "mastered" ? "goldstar.png" : "pinkstar.png"}" class="master-star-img" alt="mastery star">
+         <img src="${card.status === "mastered" ? "images/artwork/goldstar.png" : "images/artwork/pinkstar.png"}" class="master-star-img" alt="mastery star">
         </button>
            <button type="button" class="delete-btn">
-           <img src="deleteleaf.png" id="deletethiscard" alt="tomatostem">
+           <img src="images/artwork/deleteleaf.png" id="deletethiscard" alt="tomatostem">
            </button>
            <div class="tomato-category-dropdown">
              <button type="button" class="filter-select" aria-haspopup="menu" aria-expanded="false"></button>
@@ -4669,18 +4669,18 @@ function searchCollectionDate(value) {
 }
 
 const collectionMonths = [
-    ["January", "January.png"],
-    ["February", "Feburary.png"],
-    ["March", "March.png"],
-    ["April", "April.png"],
-    ["May", "May.png"],
-    ["June", "June.png"],
-    ["July", "July.png"],
-    ["August", "August.png"],
-    ["September", "September.png"],
-    ["October", "October.png"],
-    ["November", "November.png"],
-    ["December", "December.png"]
+    ["January", "images/artwork/January.png"],
+    ["February", "images/artwork/Feburary.png"],
+    ["March", "images/artwork/March.png"],
+    ["April", "images/artwork/April.png"],
+    ["May", "images/artwork/May.png"],
+    ["June", "images/artwork/June.png"],
+    ["July", "images/artwork/July.png"],
+    ["August", "images/artwork/August.png"],
+    ["September", "images/artwork/September.png"],
+    ["October", "images/artwork/October.png"],
+    ["November", "images/artwork/November.png"],
+    ["December", "images/artwork/December.png"]
 ];
 
 function renderCollectionMonthPicker() {
@@ -4699,15 +4699,15 @@ function renderCollectionMonthPicker() {
                         const top = [9.6, 21.8, 34.2][row];
                         const lift = [40, 62, 84][row];
                         return `<button type="button" class="collection-hotdog-month" data-calendar-month="${index}" style="--hotdog-left:${left}%;--hotdog-top:${top}%;--hotdog-layer:${row + 1};--hotdog-lift:-${lift}%" aria-label="View ${month} ${year}" title="${month}">
-                            <img src="realmonthhotdog.png" alt="" draggable="false">
+                            <img src="images/artwork/realmonthhotdog.png" alt="" draggable="false">
                             <span class="collection-hotdog-month-name" aria-hidden="true">${month}</span>
                         </button>`;
                     }).join("")}
                     </div>
                 </div>
-                <img class="collection-hotdog-box-front" src="hotdogbox.png" alt="" draggable="false">
+                <img class="collection-hotdog-box-front" src="images/artwork/hotdogbox.png" alt="" draggable="false">
                 <div class="collection-hotdog-box-label">
-                    <img src="hotdogboxlabel.png" alt="" draggable="false">
+                    <img src="images/artwork/hotdogboxlabel.png" alt="" draggable="false">
                     <select class="collection-calendar-year-select collection-hotdog-year" aria-label="Choose calendar year">
                         ${availableYears.map(value => `<option value="${value}"${value === year ? " selected" : ""}>${value}</option>`).join("")}
                     </select>
@@ -4742,7 +4742,7 @@ function renderCollectionCalendar() {
         if (goalWasReached) {
             return `
                 <span class="collection-calendar-day earned-tomato"${searchMatch} aria-label="${monthName} ${day}: daily goal achieved" title="Daily goal achieved">
-                    <img src="tomato.PNG" alt="">
+                    <img src="images/artwork/tomato.PNG" alt="">
                     <span class="visually-hidden">${day}</span>
                 </span>
             `;
@@ -4755,13 +4755,13 @@ function renderCollectionCalendar() {
         <section class="collection-calendar-detail" aria-labelledby="selectedCollectionMonth">
             <button type="button" class="collection-calendar-back" data-calendar-months>All months</button>
             <div class="collection-calendar-art">
-                <img src="breadsleeping.png" alt="">
+                <img src="images/artwork/breadsleeping.png" alt="">
                 <h2 id="selectedCollectionMonth" class="collection-calendar-month-title" tabindex="-1" aria-live="polite">${monthName} ${year}</h2>
-                <button class="collection-calendar-nav collection-calendar-prev" type="button" data-calendar-step="-1" aria-label="Previous month"><img src="leftcalendarbutton.png" alt=""></button>
+                <button class="collection-calendar-nav collection-calendar-prev" type="button" data-calendar-step="-1" aria-label="Previous month"><img src="images/artwork/leftcalendarbutton.png" alt=""></button>
                 <div class="collection-calendar-weekdays">
                     ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(day => `<span aria-label="${day}" title="${day}">${day[0]}</span>`).join("")}
                 </div>
-                <button class="collection-calendar-nav collection-calendar-next" type="button" data-calendar-step="1" aria-label="Next month"><img src="rightcalendarbutton.png" alt=""></button>
+                <button class="collection-calendar-nav collection-calendar-next" type="button" data-calendar-step="1" aria-label="Next month"><img src="images/artwork/rightcalendarbutton.png" alt=""></button>
                 <div class="collection-calendar-days" style="--calendar-weeks:${numberOfWeeks}">
                     ${blankDays}${dayNumbers}
                 </div>
@@ -5002,7 +5002,7 @@ function renderCardsTable(matchingCards) {
             "aria-label",
             isMastered ? `Mark ${card.word} as not mastered` : `Mark ${card.word} as mastered`
         );
-        star.src = isMastered ? "goldstar.png" : "pinkstar.png";
+        star.src = isMastered ? "images/artwork/goldstar.png" : "images/artwork/pinkstar.png";
         star.alt = isMastered ? "mastered" : "not mastered";
         star.className = "table-master-star";
         starButton.appendChild(star);
@@ -5319,7 +5319,7 @@ notesContainer.addEventListener("click", (e) => {
         // update button visually
         starBtn.innerHTML = `
 <img
-src="pinkstar.png"
+src="images/artwork/pinkstar.png"
 class="master-star-img"
 alt="mastery star">
 `;
@@ -5331,7 +5331,7 @@ alt="mastery star">
         // update button visually
                 starBtn.innerHTML = `
 <img
-src="goldstar.png"
+src="images/artwork/goldstar.png"
 class="master-star-img"
 alt="mastery star">
 `;

@@ -2,7 +2,7 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const source = readFileSync(`${__dirname}/../storage.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8');
 
 function adapter() {
     const values = new Map();

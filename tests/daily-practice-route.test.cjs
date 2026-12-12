@@ -2,9 +2,9 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
-require('../set-goals.js');
+require('../implementation/set-goals.js');
 const goals = globalThis.SetGoals;
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 const date = '2026-11-20';
 const languages = [{id:'en'}, {id:'cs'}, {id:'fr'}];
 const sets = [{id:'a',languageId:'en'}, {id:'b',languageId:'en'}, {id:'c',languageId:'en'},

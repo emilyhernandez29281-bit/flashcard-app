@@ -1,11 +1,11 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-require('../snack-challenges.js');
+require('../implementation/snack-challenges.js');
 const snacks = globalThis.SnackChallenges;
 
 test('reward rings update their fill, centered count and accessible progress after earning and claiming', () => {
     const vm = require('node:vm');
-    const source = require('node:fs').readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = require('node:fs').readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     const state = snacks.normalize({reviews:5});
     const properties = {};
     const bar = {setAttribute(name, value) {this[name] = value;}};
@@ -93,8 +93,8 @@ test('challenge counters and claimed rewards survive the app storage round trip'
     const fs = require('node:fs');
     const values = new Map();
     const context = vm.createContext({window:{}, localStorage:{getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value)}});
-    vm.runInContext(fs.readFileSync(`${__dirname}/../snack-challenges.js`, 'utf8'), context);
-    vm.runInContext(fs.readFileSync(`${__dirname}/../storage.js`, 'utf8'), context);
+    vm.runInContext(fs.readFileSync(`${__dirname}/../implementation/snack-challenges.js`, 'utf8'), context);
+    vm.runInContext(fs.readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), context);
     const adapter = new context.window.FlashcardStorageAdapters.LocalStorageAdapter('snack-test', false);
     const state = snacks.normalize({reviews:12, days:['2026-11-14'], claimed:{'Tomato cereal':10}});
     await adapter.save({settings:{snackChallenges:state}});
@@ -107,7 +107,7 @@ test('challenge counters and claimed rewards survive the app storage round trip'
 test('snack popup explains earning, blocks early claims, and reveals a reward only once', () => {
     const vm = require('node:vm');
     const fs = require('node:fs');
-    const source = fs.readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = fs.readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     const elements = {};
     const get = id => elements[id] ||= {dataset:{}, handlers:{}, setAttribute(){}, addEventListener(type, fn){this.handlers[type] = fn;}, showModal(){this.open = true;}, close(){this.open = false;}};
     const state = snacks.normalize({reviews:9});
@@ -120,7 +120,7 @@ test('snack popup explains earning, blocks early claims, and reveals a reward on
         setDogFrame(){}, saveAppData(){saves++;}
     });
     vm.runInContext(source.slice(source.indexOf('function renderVendingSnackProgress()'), source.indexOf('const vendingMachinePanel =')), context);
-    const product = {dataset:{name:'Tomato cereal'}, querySelector:() => ({getAttribute:() => 'tomatocereal.png'})};
+    const product = {dataset:{name:'Tomato cereal'}, querySelector:() => ({getAttribute:() => 'images/artwork/tomatocereal.png'})};
     context.openSnackDetails(product);
     assert.equal(get('snackDetails').open, true);
     assert.equal(get('snackName').textContent, 'Tomato cereal');

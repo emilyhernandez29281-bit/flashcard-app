@@ -2,7 +2,7 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 const poolSource = source.slice(source.indexOf('function cardsInCurrentSet()'), source.indexOf('function showNoStudyCards()'));
 
 test('Spoon retraces the displayed order across a reshuffle, and fork moves forward through it', () => {

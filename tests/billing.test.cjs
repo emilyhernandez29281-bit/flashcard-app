@@ -2,7 +2,7 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const source = readFileSync(`${__dirname}/../billing.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/billing.js`, 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function setup(rows = [], options = {}) {

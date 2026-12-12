@@ -2,7 +2,7 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 for (const reviewing of [false, true]) {
     test(`Spaced Repetition offers Typing, Quiz and Reveal and restores its ${reviewing ? 'review card' : 'summary'} when deselected`, () => {

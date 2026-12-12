@@ -2,7 +2,7 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function context() {
     const cards = [
@@ -34,14 +34,14 @@ function context() {
 }
 
 function clickMastery(ctx) {
-    const image = {src:'pinkstar.png'};
+    const image = {src:'images/artwork/pinkstar.png'};
     const button = {
         querySelector:() => image,
         classList:{add(name) { button.activeClass = name; }},
         setAttribute(name, value) { button[name] = value; }
     };
     ctx.scrollcards.click({target:{closest:selector => selector === '[data-quiz-master]' ? button : null}});
-    assert.equal(image.src, 'goldstar.png');
+    assert.equal(image.src, 'images/artwork/goldstar.png');
     assert.equal(button.activeClass, 'active-mastered');
     assert.equal(button['aria-pressed'], 'true');
     assert.notEqual(button.disabled, true);

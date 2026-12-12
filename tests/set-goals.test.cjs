@@ -2,10 +2,10 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
-require('../set-goals.js');
+require('../implementation/set-goals.js');
 const goals = globalThis.SetGoals;
 const date = '2026-11-17';
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 test('editing one set never changes another saved or unconfigured set goal', () => {
     const ctx = vm.createContext({SetGoals:goals, setGoals:{}, currentSet:'a', sessionGoal:10, sessionGoalMode:'study'});
@@ -140,7 +140,7 @@ test('per-set daily progress survives app storage normalization', async () => {
     const values = new Map();
     const ctx = vm.createContext({window:{}, localStorage:{getItem:key => values.get(key) ?? null,
         setItem:(key, value) => values.set(key, value)}});
-    for (const name of ['set-goals.js', 'storage.js']) vm.runInContext(readFileSync(`${__dirname}/../${name}`, 'utf8'), ctx);
+    for (const name of ['set-goals.js', 'storage.js']) vm.runInContext(readFileSync(`${__dirname}/../implementation/${name}`, 'utf8'), ctx);
     const adapter = new ctx.window.FlashcardStorageAdapters.LocalStorageAdapter('set-goal-test', false);
     const state = goals.normalize();
     goals.record(state, 'one', 'study', null, 12, 'study', date);

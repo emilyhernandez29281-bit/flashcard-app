@@ -2,8 +2,8 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
-const navigationSource = readFileSync(`${__dirname}/../spaced-navigation.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
+const navigationSource = readFileSync(`${__dirname}/../implementation/spaced-navigation.js`, 'utf8');
 
 function element(tag) {
     return {tag, children:[], dataset:{}, style:{}, attributes:{}, handlers:{}, hidden:false,

@@ -7,7 +7,7 @@ test('default categories persist per set, with duplicates and unavailable catego
     const values = new Map();
     const window = {};
     const localStorage = {getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value)};
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`, 'utf8'), {window, localStorage});
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), {window, localStorage});
     const storage = new window.FlashcardStorageAdapters.LocalStorageAdapter('defaults', false);
     await storage.save({languages:[{id:'lang', name:'Czech'}],
         sets:['one', 'two'].map(id => ({id, name:id, languageId:'lang'})), cards:[],

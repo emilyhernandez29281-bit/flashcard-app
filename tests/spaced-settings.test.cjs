@@ -3,7 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function element(tag) {
     return {
@@ -54,7 +54,7 @@ test('spaced cards use the shared settings and apply reverse, pronunciation and 
     const mastery = scrollcards.children.find(child => child.dataset.spacedMaster === '');
     assert.equal(mastery.dataset.cardId, 'a');
     assert.equal(mastery.attributes['aria-pressed'], 'false');
-    assert.equal(mastery.children[0].src, 'pinkstar.png');
+    assert.equal(mastery.children[0].src, 'images/artwork/pinkstar.png');
 });
 
 test('changing spaced settings preserves whether the answer was revealed and keeps settings open', () => {

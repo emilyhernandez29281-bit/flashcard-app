@@ -3,7 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 const start = source.indexOf('scrollcards.addEventListener("click", event => {');
 const end = source.indexOf('\nfunction chooseCategory(', start);
 
@@ -210,10 +210,10 @@ test('quiz arrows stay visible and reflect whether navigation is available', () 
     assert.equal(focusedChoice.dataset.quizAnswer, '');
     const mastery = scrollcards.children.at(-1).children[0];
     assert.equal(mastery.className, 'quiz-master-btn');
-    assert.equal(mastery.children[0].src, 'pinkstar.png');
+    assert.equal(mastery.children[0].src, 'images/artwork/pinkstar.png');
     assert.deepEqual(arrows().map(button => button.disabled), [true, true]);
     assert.equal(progress().children[0].textContent, '1 / 2');
-    assert.equal(progress().children[2].src, 'tomato.PNG');
+    assert.equal(progress().children[2].src, 'images/artwork/tomato.PNG');
     assert.equal(progress().children[2].style.left, 'clamp(12px, 0%, calc(100% - 12px))');
     state.index = 1;
     context.renderQuizQuestion();

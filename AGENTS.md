@@ -17,11 +17,11 @@ Preserve this purpose and the friendly pixel-art personality when making changes
 
 ## Main files
 
-- `flashcardapp2.html` is the main application page.
-- `flashcardapp.html` is the simple entry page that redirects to the main application.
-- `styles/main.css` contains the complete application design and responsive layout.
-- `js/` separates configuration, utilities, domain rules, storage, rendering, and application interactions. Keep the dependency order documented in `ARCHITECTURE.md`.
-- The PNG files, including active app artwork under `assets/images/`, are the user's original pixel-art assets. Reuse them when practical and do not delete or replace them without checking every reference.
+- `index.html` is the current main application page.
+- `flashcardapp.html` is an earlier entry page; preserve its existing behavior.
+- `implementation/style.css` contains the complete application design and responsive layout.
+- `implementation/` contains the application's JavaScript and `fonts/`. Keep the dependency order documented in `ARCHITECTURE.md`.
+- `images/` contains the user's original pixel-art assets, with formerly loose artwork in `images/artwork/` and app icons in `images/icons/`. Reuse them when practical and do not delete or replace them without checking every reference.
 - `girl4code.html` and `aboutme.html` are unrelated early learning pages. They are not part of the active app. Leave them alone unless the user specifically asks to update or remove them.
 
 ## Product behavior to preserve
@@ -106,8 +106,8 @@ Do not remove or silently change these behaviors unless the user explicitly requ
 
 After a meaningful change, perform checks proportional to the change. For changes to core behavior, verify all of the following:
 
-- Run `Get-ChildItem js -File | ForEach-Object { node --check $_.FullName }`.
-- Open `flashcardapp2.html` through a small local HTTP server when browser testing is available.
+- Run `Get-ChildItem implementation -File -Filter *.js | ForEach-Object { node --check $_.FullName }` and `node --check service-worker.js`.
+- Open `index.html` through a small local HTTP server when browser testing is available.
 - Confirm the browser console contains no errors or warnings caused by the app.
 - Create a language and set.
 - Add a valid card and confirm duplicate-card validation.

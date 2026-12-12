@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
-const api = require('../categories.js');
+const api = require('../implementation/categories.js');
 
 test('Free can fill the fifth slot but cannot create a sixth category', () => {
     const four = api.normalize().slice(0, 4);
@@ -105,7 +105,7 @@ function controller(pro = false) {
         chooseCategory(button) { ctx.cardCategory.value = button.dataset.category; },
         saveCards() { ctx.saved = true; }, renderCards() {}, setTimeout(callback) { callback(); }
     });
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     vm.runInContext(source.slice(source.indexOf('function categoryList('), source.indexOf('if (!Array.isArray(languages))')), ctx);
     vm.runInContext(source.slice(source.indexOf('function chooseCategory('), source.indexOf('let categoryContextTarget = null;')), ctx);
     element('deletePopup').children.push(new Element('h2'));
@@ -128,7 +128,7 @@ test('a new set shows only Add and switching sets restores each independent cate
     const {ctx} = controller();
     ctx.categoriesBySet = {'existing':['travel', 'food']};
     ctx.currentSet = null;
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     vm.runInContext(source.slice(source.indexOf('function activateSetCategories('), source.indexOf('const categoryAliases =')), ctx);
     ctx.activateSetCategories('new');
     assert.equal(ctx.categoryButtons.length, 0);
@@ -149,7 +149,7 @@ test('reopening a set keeps a valid study filter default', () => {
     const {ctx} = controller();
     ctx.categoriesBySet = {existing:['travel']};
     ctx.currentSet = null;
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     vm.runInContext(source.slice(source.indexOf('function activateSetCategories('), source.indexOf('const categoryAliases =')), ctx);
     for (const filter of ['unmastered', 'mastered', 'all', 'travel']) {
         ctx.practiceCardFilter = filter;
@@ -179,7 +179,7 @@ test('legacy categories migrate once; new sets stay empty and scoped lists survi
     const values = new Map();
     const window = {};
     const localStorage = {getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value)};
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`, 'utf8'), {window, localStorage});
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), {window, localStorage});
     const adapter = new window.FlashcardStorageAdapters.LocalStorageAdapter('scoped-categories', false);
     await adapter.save({languages:[{id:'lang', name:'English'}], sets:[{id:'old', languageId:'lang', name:'Old'}], settings:{categories:['travel', 'food']}});
     const data = await adapter.load();
@@ -349,7 +349,7 @@ test('renaming or deleting one category preserves the other categories on each c
 test('multi-category cards survive storage reload alongside legacy single-category cards', async () => {
     const {ctx}=controller();
     const values=new Map(),window={};
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`,'utf8'),{window,localStorage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}});
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`,'utf8'),{window,localStorage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}});
     const adapter=new window.FlashcardStorageAdapters.LocalStorageAdapter('multi-category-test',false);
     await adapter.save({languages:[{id:'en',name:'English'}],sets:[{id:'set',languageId:'en',name:'Basics'}],cards:[
         {id:'a',languageId:'en',setId:'set',word:'run',category:ctx.categoryValue(['noun','verb','other','travel','food'])},
@@ -375,7 +375,7 @@ test('submitting a flashcard saves all selected categories and clears the select
     });
     ctx.cardTextInput.value='run=move quickly';
     ctx.cardPronunciationInput.value='ruhn';ctx.cardSentenceInput.value='I run every day.';
-    const source=readFileSync(`${__dirname}/../script.js`,'utf8');
+    const source=readFileSync(`${__dirname}/../implementation/script.js`,'utf8');
     vm.runInContext(source.slice(source.indexOf('function parseWordAndDefinition('),source.indexOf('function updateCreateCardSubmitState(')),ctx);
     vm.runInContext(source.slice(source.indexOf('cardForm.addEventListener("submit",async (e)=>{'),source.indexOf('function renderlanguagebtns(')),ctx);
     await ctx.cardForm.handlers.submit({preventDefault(){}});
@@ -412,7 +412,7 @@ test('right-click Default toggles automatic selection without changing existing 
 
 test('defaults stay selected for successive new cards and only apply while categories are visible', async () => {
     const {ctx} = controller();
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     Object.assign(ctx, {currentLanguage:'en', currentSet:'one', cards:[], showCategoryField:true,
         showPronunciationField:false, showSentenceField:false,
         cardTextInput:new Element('input'), cardPronunciationInput:new Element('input'), cardSentenceInput:new Element('input'),
@@ -447,7 +447,7 @@ test('defaults stay selected for successive new cards and only apply while categ
 
 test('default categories remain separate per set and follow category renames and deletions', async () => {
     const {ctx, element} = controller();
-    const source = readFileSync(`${__dirname}/../script.js`, 'utf8');
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     ctx.currentSet = null;
     ctx.categoriesBySet = {one:['noun', 'verb'], two:['verb', 'other']};
     ctx.defaultCategoriesBySet = {one:['noun'], two:['verb']};
@@ -894,7 +894,7 @@ test('categories and cleared assignments survive storage save and reload', async
     const values = new Map();
     const window = {};
     const localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`, 'utf8'), { window, localStorage });
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`, 'utf8'), { window, localStorage });
     const adapter = new window.FlashcardStorageAdapters.LocalStorageAdapter('categories-test', false);
     await adapter.save({
         languages: [{ id: 'lang', name: 'Spanish' }], sets: [{ id: 'set', languageId: 'lang', name: 'Words' }],
@@ -913,7 +913,7 @@ test('a promoted dropdown category retains its saved row position after reload',
     const values=new Map();
     const window={};
     const localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
-    vm.runInNewContext(readFileSync(`${__dirname}/../storage.js`,'utf8'),{window,localStorage});
+    vm.runInNewContext(readFileSync(`${__dirname}/../implementation/storage.js`,'utf8'),{window,localStorage});
     const adapter=new window.FlashcardStorageAdapters.LocalStorageAdapter('category-order-test',false);
     const order=api.rearrange([...api.normalize(),'travel'],'travel','verb',true);
     await adapter.save({settings:{categories:order}});
