@@ -12,6 +12,7 @@ Tomato Tails uses plain HTML, CSS, and JavaScript. No build step or package inst
 - `images/website-only/`: images reserved for the website version. Files here are used only when explicitly referenced by a website page.
 - `images/phone-only/`: phone-specific artwork with filenames starting with `phone`. These images are not currently referenced by the website.
 - Other folders in `images/`: the existing categorized artwork, preserved as supplied. Some images also exist in `artwork/`; these copies are intentionally retained to avoid deleting or replacing original assets.
+- Duplicate images loose in the project root, `icons/`, and directly inside `images/` have been removed after confirming identical copies in the image subfolders. Legacy root JavaScript and CSS now reference those retained copies. `cutedog.PNG` and `ketchup.PNG` remain at the root for the unrelated early learning pages.
 - `tests/`: existing Node.js regression tests, updated to read files from `implementation/`.
 - `supabase/` and root SQL files: existing backend setup, unchanged by the folder organization.
 
