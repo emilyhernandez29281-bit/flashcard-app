@@ -336,7 +336,7 @@ body.auth-locked .billing-controls {
 
 body.alt-bg{
     background-color:#F7E4AA;
-    background-image: url("images/artwork/collectback.png");
+    background-image: url("images/website-only/collectionbackground/collectback.png");
     background-size: 900px;
     background-position:center;
     background-repeat:no-repeat;
@@ -553,7 +553,7 @@ body.alt-bg .collection-tomato-vine { display:block; }
     flex:0 0 3.8cqw;
     width:3.8cqw;
     height:3.8cqw;
-    background:url("images/artwork/tomato.PNG") center / contain no-repeat;
+    background:url("images/optionspage/tomato.PNG") center / contain no-repeat;
     image-rendering:pixelated;
 }
 #vendingMachinePanel .vending-price:hover { background:#f4d68e; }
@@ -1162,7 +1162,7 @@ body.auth-locked #dogphoto #dogHead { pointer-events:none; }
     position:absolute;
     /* Fit the field inside the red board's existing pixel border. */
     inset:8.8% 3.25% 8% 2.85%;
-    background:url("images/artwork/tomatofield.png") center / 100% 100% no-repeat;
+    background:url("images/website-only/reacheddailygoalpage/tomatofield.png") center / 100% 100% no-repeat;
     image-rendering:pixelated;
     pointer-events:none;
 }
@@ -1543,12 +1543,12 @@ body.auth-locked #dogphoto .dog-speech-bubble,
 }
 
 .flashcards:has(#scrollcards.quiz-mode:not(.scroll-cards), #scrollcards:not(.scroll-cards) .typing-practice) #dogphoto .dog-speech-bubble::before {
-    background-image:url("images/artwork/correctsmallredspeechbubble.png");
+    background-image:url("images/practicemodeimages/correctsmallredspeechbubble.png");
     transform:none;
 }
 
 .flashcards:has(#scrollcards.quiz-mode:not(.scroll-cards), #scrollcards:not(.scroll-cards) .typing-practice) #dogphoto[data-quiz-feedback="correct"] .dog-speech-bubble::before {
-    background-image:url("images/artwork/smallgreenbubble.png");
+    background-image:url("images/practicemodeimages/smallgreenbubble.png");
 }
 
 /* Clear the raised right paw in the third quiz pose. */
@@ -3685,7 +3685,7 @@ body.alt-bg #notesContainer.calendar-view:has(.collection-hotdog-months) {
     box-sizing:border-box;
     position:relative;
     overflow:hidden;
-    background: url(images/artwork/tomatocard.png);
+    background: url(images/collectionpage%20images/tomatocard.png);
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
@@ -3783,7 +3783,7 @@ body.alt-bg #notesContainer.calendar-view:has(.collection-hotdog-months) {
 .note-card-face {
     position:absolute;
     inset:0;
-    background:url(images/artwork/tomatocard.png) center / contain no-repeat;
+    background:url(images/collectionpage%20images/tomatocard.png) center / contain no-repeat;
     backface-visibility:hidden;
     -webkit-backface-visibility:hidden;
 }
@@ -4581,7 +4581,7 @@ z-index:5;
     padding:12px 18px 8px;
     border:0;
     border-radius:0;
-    background:transparent url("images/artwork/quizbone.png") center / 100% 100% no-repeat;
+    background:transparent url("images/practicemodeimages/quizbone.png") center / 100% 100% no-repeat;
     image-rendering:pixelated;
     white-space:nowrap;
     filter:var(--quiz-choice-highlight, drop-shadow(0 0 0 transparent));
@@ -4893,7 +4893,7 @@ z-index:5;
     padding:8px 12px;
     border:0;
     border-radius:0;
-    background:transparent url("images/artwork/revealbone.png") center / 100% auto no-repeat;
+    background:transparent url("images/practicemodeimages/revealbone.png") center / 100% auto no-repeat;
     image-rendering:pixelated;
     font-weight:700;
     line-height:1;
@@ -5525,7 +5525,7 @@ text-align:center;
     max-height:94dvh;
     padding:0;
     border:0;
-    background:transparent url("images/artwork/popuphotdog.png") center / contain no-repeat;
+    background:transparent url("images/popups/popuphotdog.png") center / contain no-repeat;
     image-rendering:pixelated;
     color:#934948;
     font-family:"Pixelify Sans", sans-serif;
@@ -5643,7 +5643,7 @@ text-align:center;
     width:min(180px, 80vw, 80svh);
     aspect-ratio:1;
     box-sizing:border-box;
-    background-image:url("images/artwork/Tomato_can_Pop_up.png");
+    background-image:url("images/popups/Tomato_can_Pop_up.png");
     background-size:contain;
     background-position:center;
     background-repeat:no-repeat;
@@ -7486,7 +7486,7 @@ text-align:center;
     content:"";
     position:absolute;
     inset:0;
-    background:url("images/artwork/enterbutton.png") center / 16px 16px no-repeat;
+    background:url("images/shared/enterbutton.png") center / 16px 16px no-repeat;
     pointer-events:none;
 }
 #scrollcards .typing-practice > #hiddef:not(.hidden-definition),

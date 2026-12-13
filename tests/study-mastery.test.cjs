@@ -34,14 +34,14 @@ function context() {
 }
 
 function clickMastery(ctx) {
-    const image = {src:'images/artwork/pinkstar.png'};
+    const image = {src:'images/shared/pinkstar.png'};
     const button = {
         querySelector:() => image,
         classList:{add(name) { button.activeClass = name; }},
         setAttribute(name, value) { button[name] = value; }
     };
     ctx.scrollcards.click({target:{closest:selector => selector === '[data-quiz-master]' ? button : null}});
-    assert.equal(image.src, 'images/artwork/goldstar.png');
+    assert.equal(image.src, 'images/shared/goldstar.png');
     assert.equal(button.activeClass, 'active-mastered');
     assert.equal(button['aria-pressed'], 'true');
     assert.notEqual(button.disabled, true);

@@ -7,7 +7,7 @@ const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 
 function session(revealed = false) {
     const card = {id:'a', status:'new'};
-    const image = {src:'images/artwork/pinkstar.png'};
+    const image = {src:'images/shared/pinkstar.png'};
     const button = {
         dataset:{cardId:'a'}, attributes:{},
         classList:{add(value) { button.activeClass = value; }},
@@ -34,7 +34,7 @@ test('spaced mastery persists the yellow star immediately and advances after the
     const {context, card, image, button, saved, renders} = session();
     context.toggleSpacedMastery(button);
     assert.equal(card.status, 'mastered');
-    assert.equal(image.src, 'images/artwork/goldstar.png');
+    assert.equal(image.src, 'images/shared/goldstar.png');
     assert.equal(button.activeClass, 'active-mastered');
     assert.equal(button.attributes['aria-pressed'], 'true');
     assert.equal(button.attributes['aria-label'], 'Mark as not mastered');

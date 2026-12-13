@@ -6,10 +6,10 @@ Adding an image to this folder does not display it automatically. Reference it f
 
 Keep shared app artwork in the other image folders.
 
-`reacheddailygoalpage/` contains the six daily goal celebration images moved from `images/practicemodeimages/reacheddailygoalpage/`. The app continues to use its existing copies in `images/artwork/`, so this move does not change the app.
+`reacheddailygoalpage/` contains the six daily goal celebration images moved from `images/practicemodeimages/reacheddailygoalpage/`. The app now references these files directly after removal of `images/artwork/`.
 
-`collectionbackground/` contains the ten collection background images moved from `images/collectionpage images/collectionbackground/`. The app continues to use its existing copies in `images/artwork/`.
+`collectionbackground/` contains the ten collection background images moved from `images/collectionpage images/collectionbackground/`. The app now references these files directly after removal of `images/artwork/`.
 
-`fork.png` and `spoon.png` were moved from `images/practicemodeimages/`, and `greenbackground.png` was moved from `images/shared/`. The app continues to use its existing copies in `images/artwork/`.
+`fork.png` and `spoon.png` were moved from `images/practicemodeimages/`, and `greenbackground.png` was moved from `images/shared/`. The app now references these files directly after removal of `images/artwork/`.
 
-`hotdog.png` was moved from `images/`. The app continues to use its existing copy in `images/artwork/`.
+`hotdog.png` was moved from `images/`. The app now references this file directly after removal of `images/artwork/`.

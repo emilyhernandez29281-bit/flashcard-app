@@ -7,11 +7,11 @@ Tomato Tails uses plain HTML, CSS, and JavaScript. No build step or package inst
 - `index.html`: current application page. Its URL stays at the project root so existing bookmarks, saved browser data, and installed app links keep working.
 - `implementation/`: the application's JavaScript files and `style.css`.
 - `implementation/fonts/`: the original custom font.
-- `images/artwork/`: artwork previously loose in the project root. Every image keeps its original filename and contents.
+- `images/artwork/`: removed artwork. References with byte-for-byte identical copies now use the categorized folders. Some deleted artwork has no remaining duplicate and is still missing.
 - `images/icons/`: browser and installed-app icons, previously in `icons/`.
 - `images/website-only/`: images reserved for the website version. Files here are used only when explicitly referenced by a website page.
 - `images/phone-only/`: phone-specific artwork with filenames starting with `phone`. These images are not currently referenced by the website.
-- Other folders in `images/`: the existing categorized artwork, preserved as supplied. Some images also exist in `artwork/`; these copies are intentionally retained to avoid deleting or replacing original assets.
+- Other folders in `images/`: the categorized artwork used directly by the app. Image paths containing spaces use `%20` in URLs.
 - Duplicate images loose in the project root, `icons/`, and directly inside `images/` have been removed after confirming identical copies in the image subfolders. Legacy root JavaScript and CSS now reference those retained copies. `cutedog.PNG` and `ketchup.PNG` remain at the root for the unrelated early learning pages.
 - `tests/`: existing Node.js regression tests, updated to read files from `implementation/`.
 - `supabase/` and root SQL files: existing backend setup, unchanged by the folder organization.
@@ -41,7 +41,7 @@ The domain helpers and storage adapters load before `script.js`, which connects 
 
 ## Resource paths and saved data
 
-Image paths in HTML and JavaScript resolve relative to the HTML page, such as `images/artwork/tomato.PNG`. CSS image paths resolve relative to the stylesheet, such as `../images/artwork/tomato.PNG`.
+Image paths in HTML and JavaScript resolve relative to the HTML page, such as `images/optionspage/tomato.PNG`. CSS image paths resolve relative to the stylesheet, such as `../images/optionspage/tomato.PNG`.
 
 `manifest.json` and `service-worker.js` stay at the project root to preserve the installed app's start URL and the service worker's scope. The service worker's cache list uses the organized paths and a new cache version so an existing installation can refresh its files.
 
@@ -63,3 +63,5 @@ node --test tests/*.test.cjs
 ```
 
 For browser testing, serve the project root with a temporary local HTTP server. Use a separate test profile or origin to avoid touching real saved data.
+
+After artwork removal, the service worker caches only remaining files. Its cache version was increased so installed copies refresh the updated image references. Missing artwork without a duplicate is excluded from precaching to avoid blocking service worker installation.

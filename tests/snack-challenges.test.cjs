@@ -120,7 +120,7 @@ test('snack popup explains earning, blocks early claims, and reveals a reward on
         setDogFrame(){}, saveAppData(){saves++;}
     });
     vm.runInContext(source.slice(source.indexOf('function renderVendingSnackProgress()'), source.indexOf('const vendingMachinePanel =')), context);
-    const product = {dataset:{name:'Tomato cereal'}, querySelector:() => ({getAttribute:() => 'images/artwork/tomatocereal.png'})};
+    const product = {dataset:{name:'Tomato cereal'}, querySelector:() => ({getAttribute:() => 'images/reward%20images/tomatocereal.png'})};
     context.openSnackDetails(product);
     assert.equal(get('snackDetails').open, true);
     assert.equal(get('snackName').textContent, 'Tomato cereal');

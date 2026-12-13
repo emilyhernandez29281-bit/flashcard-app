@@ -90,7 +90,7 @@
 
     function standaloneSettingsMarkup() {
         const setting = settingsMarkup();
-        return setting ? `<button type="button" class="settings-btn" aria-label="Open practice settings" aria-expanded="false" aria-controls="practiceSettingsPanel"><img src="images/artwork/settingsbutton.png" alt=""></button><div id="practiceSettingsPanel" class="practice-settings-panel" hidden>${setting}</div>` : "";
+        return setting ? `<button type="button" class="settings-btn" aria-label="Open practice settings" aria-expanded="false" aria-controls="practiceSettingsPanel"><img src="images/shared/settingsbutton.png" alt=""></button><div id="practiceSettingsPanel" class="practice-settings-panel" hidden>${setting}</div>` : "";
     }
 
     function display() {
