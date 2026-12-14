@@ -56,3 +56,29 @@ test('text can grow again when the available tomato space increases', () => {
     assert.ok(parseFloat(f.word.style.fontSize) > compactSize);
     assert.ok(parseFloat(f.word.style.fontSize) > parseFloat(f.definition.style.fontSize));
 });
+
+test('category badges fit their bounded area on regular and compact cards', () => {
+    for (const cardWidth of [170, 130]) {
+        const badges = {
+            style:{}, clientWidth:cardWidth * .58, clientHeight:cardWidth * .17,
+            get scrollWidth() { return this.clientWidth; },
+            get scrollHeight() {
+                const size = parseFloat(this.style.fontSize) || 10;
+                let rows = 1, rowWidth = 0;
+                for (const label of ['singular', 'inanimate', 'acc']) {
+                    const width = (label.length * .65 + .9) * size;
+                    if (rowWidth && rowWidth + width > this.clientWidth) { rows++; rowWidth = 0; }
+                    rowWidth += width + size * .2;
+                }
+                return rows * size * 1.4 + (rows - 1) * size * .2;
+            }
+        };
+        const card = {querySelector:selector => selector === '.filter-select.category-badges' ? badges : null};
+        const ctx = vm.createContext({});
+        vm.runInContext(source.slice(source.indexOf('function fitCollectionText('),
+            source.indexOf('// Re-measure after the web font swaps in')), ctx);
+        ctx.fitCollectionCard(card);
+        assert.ok(badges.scrollHeight <= badges.clientHeight);
+        assert.ok(parseFloat(badges.style.fontSize) > 4);
+    }
+});

@@ -87,7 +87,7 @@ test('rename is displayed only after successful saving',async()=>{
 
 test('language and set right-click handlers open the correct rename dialog',()=>{
     for(const [renderName,endMarker,kind,record] of [
-        ['renderlanguagebtns','let draggedLang=', 'language',{id:'en',name:'English'}],
+        ['renderlanguagebtns','let wasDragging =', 'language',{id:'en',name:'English'}],
         ['renderSets','addSetBtn.addEventListener', 'set',{id:'a',name:'Basics',languageId:'en'}]
     ]) {
         const buttons=[];

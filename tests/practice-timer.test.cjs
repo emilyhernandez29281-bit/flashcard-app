@@ -85,17 +85,13 @@ test('countdown ring tracks remaining time, holds while paused, and resets with 
     assert.equal(Number(ring['stroke-dashoffset']), 0);
 });
 
-test('study settings can switch to a stopwatch that continues across practice sessions', () => {
+test('internal stopwatch timing continues across practice sessions without a settings switch', () => {
     const {timer, get, advance, ctx} = setup();
     timer.start();
     get('practiceTimerPause').handlers.click();
     advance(3000);
-    const toggle = {setAttribute(name, value) {this[name] = value;}};
-    ctx.document.querySelectorAll = selector => selector.includes('clock-mode') ? [toggle] : [];
     timer.switchMode();
-    assert.match(timer.settingsMarkup(), /data-practice-setting="clock-mode" aria-label="Stopwatch mode" aria-pressed="true"/);
-    assert.equal(toggle['aria-pressed'], 'true');
-    assert.match(toggle.title, /Switch to timer/);
+    assert.doesNotMatch(timer.settingsMarkup(), /clock-mode|Switch to stopwatch/);
     const input = get('practiceTimerRemaining');
     assert.equal(input.value, '0:00');
     assert.equal(input.readOnly, true);
@@ -120,11 +116,8 @@ test('study settings can switch to a stopwatch that continues across practice se
     assert.equal(get('practiceTimerStatus').hidden, true);
     timer.prepare();
     timer.start();
-    assert.equal(toggle['aria-pressed'], 'true');
     assert.equal(input.value, '0:00');
     timer.switchMode();
-    assert.equal(toggle['aria-pressed'], 'false');
-    assert.match(toggle.title, /Switch to stopwatch/);
     assert.equal(input.value, '10:00');
     assert.equal(input.readOnly, false);
     assert.equal(get('practiceTimerPause')['aria-label'], 'Resume timer');

@@ -12,6 +12,7 @@ function element(tag) {
         addEventListener() {},
         append(...children) { this.children.push(...children); },
         appendChild(child) { this.children.push(child); },
+        replaceChildren() { this.children = []; },
         querySelector(selector) {
             return this.children.find(child => child.className?.split(' ').includes(selector.slice(1))) || null;
         },
@@ -29,6 +30,7 @@ test('spaced cards use the shared settings and apply reverse, pronunciation and 
         practiceReverseSides:true, practiceShowPronunciation:true, practiceShowCategory:true,
         practiceTypingEnabled:false, hasProStudyModes:() => true,
         getCategoryColor:() => '#7cb8d0',
+        getCategoryTextColor:() => '#84373a',
         updateQuizSpeech() {},
         requestAnimationFrame() {}, fitSpacedRepetitionCard() {},
         normalizeCategory:value => value, renderSpacedProgress() {}
@@ -45,8 +47,9 @@ test('spaced cards use the shared settings and apply reverse, pronunciation and 
     const reveal = panel.children.find(child => child.className === 'spaced-reveal-btn');
     assert.equal(reveal.attributes['aria-label'], 'Reveal word');
     const details = panel.children.find(child => child.className === 'practice-card-details');
-    assert.deepEqual(details.children.map(child => child.textContent), ['gah-toh', 'noun']);
-    assert.equal(details.children[1].style.backgroundColor, '#7cb8d0');
+    assert.equal(details.children[0].textContent, 'gah-toh');
+    assert.equal(details.children[1].children[0].textContent, 'noun');
+    assert.equal(details.children[1].children[0].style.backgroundColor, '#7cb8d0');
     assert.match(scrollcards.settings, /settingsbutton\.png/);
     assert.match(scrollcards.settings, /data-practice-reverse aria-pressed="true"/);
     assert.match(scrollcards.settings, /data-practice-setting="pronunciation" aria-pressed="true"/);

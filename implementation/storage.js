@@ -169,11 +169,21 @@
             return [normalizedCard];
         });
 
+        function restoreOrder(records, order) {
+            const ids = [...new Set((Array.isArray(order) ? order : []).filter(id => typeof id === "string"))];
+            const positions = new Map(ids.map((id, index) => [id, index]));
+            records.sort((a, b) => (positions.get(a.id) ?? ids.length) - (positions.get(b.id) ?? ids.length));
+        }
+        restoreOrder(languages, settings.languageOrder);
+        restoreOrder(sets, settings.setOrder);
+
         return {
             languages,
             sets,
             cards,
             settings: {
+                languageOrder: languages.map(language => language.id),
+                setOrder: sets.map(set => set.id),
                 // Migrate the former shared list once for existing sets. Later sets start empty.
                 categoriesBySet: Object.fromEntries(sets.map(set => {
                     const scoped = settings.categoriesBySet;
@@ -182,8 +192,8 @@
                         : (Array.isArray(settings.categories) ? settings.categories : ["noun", "verb", "adjective", "adverb", "other"]);
                     return [set.id, [...new Set((Array.isArray(values) ? values : [])
                         .filter(value => typeof value === "string")
-                        .map(value => value.trim().toLowerCase())
-                        .filter(value => value && value.length <= 30 && !["all", "mastered", "unmastered"].includes(value)))]];
+                        .map(value => value.trim())
+                        .filter(value => value && value.length <= 30 && !["all", "mastered", "unmastered"].includes(value.toLowerCase())))]];
                 })),
                 sessionGoal: Number(settings.sessionGoal) || defaults.settings.sessionGoal,
                 setGoals: globalThis.SetGoals?.normalize(settings.setGoals) || {},
@@ -191,21 +201,21 @@
                     const scoped = settings.categoriesBySet;
                     const available = scoped && typeof scoped === "object" ? scoped[set.id]
                         : settings.categories || ["noun", "verb", "adjective", "adverb", "other"];
-                    const valid = new Set((Array.isArray(available) ? available : []).filter(name => typeof name === "string").map(name => name.trim().toLowerCase()));
+                    const valid = new Set((Array.isArray(available) ? available : []).filter(name => typeof name === "string").map(name => name.trim()));
                     const selected = settings.defaultCategoriesBySet?.[set.id];
                     return [set.id, [...new Set((Array.isArray(selected) ? selected : [])
-                        .filter(name => typeof name === "string").map(name => name.trim().toLowerCase())
-                        .filter(name => valid.has(name) && name && name.length <= 30 && !["all", "mastered", "unmastered"].includes(name)))]];
+                        .filter(name => typeof name === "string").map(name => name.trim())
+                        .filter(name => valid.has(name) && name && name.length <= 30 && !["all", "mastered", "unmastered"].includes(name.toLowerCase())))]];
                 })),
                 categoryColorsBySet: Object.fromEntries(sets.map(set => [set.id,
                     Object.fromEntries(Object.entries(settings.categoryColorsBySet?.[set.id] || {})
                         .filter(([name, color]) => name.trim() && name.trim().length <= 30 && typeof color === "string" && /^#[\da-f]{6}$/i.test(color))
-                        .map(([name, color]) => [name.trim().toLowerCase(), color.toLowerCase()]))
+                        .map(([name, color]) => [name.trim(), color.toLowerCase()]))
                 ])),
                 categories: Array.isArray(settings.categories)
                     ? [...new Set(settings.categories.filter(value => typeof value === "string")
-                        .map(value => value.trim().toLowerCase())
-                        .filter(value => value && value.length <= 30 && !["all", "mastered", "unmastered"].includes(value)))]
+                        .map(value => value.trim())
+                        .filter(value => value && value.length <= 30 && !["all", "mastered", "unmastered"].includes(value.toLowerCase())))]
                     : ["noun", "verb", "adjective", "adverb", "other"],
                 sessionGoalMode: settings.sessionGoalMode === "master" ? "master" : "study",
                 lastStudiedAt: Math.max(0, Number(settings.lastStudiedAt) || 0),

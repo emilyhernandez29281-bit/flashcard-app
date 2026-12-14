@@ -1,5 +1,13 @@
-const CACHE_NAME = "flashcards-v584";
+const CACHE_NAME = "flashcards-v597";
 const APP_SHELL = [
+    "./images/icons/reveal%20icon.png",
+    "./images/icons/quiz%20icon.png",
+    "./images/icons/clockicon.png",
+    "./images/icons/noteicon.png",
+    "./images/icons/category%20icon.png",
+    "./images/icons/typing.png",
+    "./images/icons/spacedrepetitionicon.png",
+    "./implementation/record-order.js",
     "./images/dogparts/dizzydog%20(1).png",
     "./images/dogparts/happy%20dog%20heads/happydog1.png",
     "./images/dogparts/happy%20dog%20heads/happydog2.png",

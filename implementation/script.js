@@ -595,8 +595,9 @@ const categoryAliases = {
 };
 
 function normalizeCategory(category) {
-    const value = String(category ?? "other").trim().toLowerCase();
-    return categoryAliases[value] || value;
+    const value = String(category ?? "other").trim();
+    const available = typeof categories !== "undefined" ? categories : ["noun", "verb", "adjective", "adverb", "other"];
+    return available.find(name => name.toLowerCase() === value.toLowerCase()) || categoryAliases[value.toLowerCase()] || value;
 }
 
 function categoryList(value) {
@@ -616,6 +617,22 @@ function categoryValue(value) {
 }
 
 function categoryLabel(value) { return categoryList(value).join(" · "); }
+
+function renderCategoryBadges(container, value) {
+    container.replaceChildren();
+    container.classList.add("category-badges");
+    container.title = categoryLabel(value);
+    categoryList(value).forEach(name => {
+        const badge = document.createElement("span");
+        badge.className = "category-badge";
+        badge.textContent = name;
+        badge.dataset.category = name;
+        const color = getCategoryColor(name);
+        badge.style.backgroundColor = color;
+        badge.style.color = getCategoryTextColor(color);
+        container.appendChild(badge);
+    });
+}
 
 function toggleCategoryValue(value, name) {
     if (!name) return {value:""};
@@ -659,6 +676,8 @@ function getAppData(){
         sets,
         cards,
         settings: {
+            languageOrder: languages.map(language => language.id),
+            setOrder: sets.map(set => set.id),
             sessionGoal,
             sessionGoalMode,
             setGoals,
@@ -1475,11 +1494,7 @@ function renderQuizQuestion() {
     if (practiceShowCategory && String(card.category || "").trim()) {
         const category = document.createElement("span");
         category.className = "practice-card-category";
-        category.textContent = categoryLabel(card.category);
-        category.style.backgroundColor = getCategoryColor(categoryList(card.category)[0] || "");
-        category.title = category.textContent;
-        category.dataset.category = ["noun", "verb", "adjective", "adverb", "other"].includes(category.textContent)
-            ? category.textContent : "other";
+        renderCategoryBadges(category, card.category);
         details.appendChild(category);
     }
     if (details.children.length) {
@@ -1634,10 +1649,7 @@ function renderSpacedRepetitionCard(revealed = false) {
     if (practiceShowCategory && String(card.category || "").trim()) {
         const category = document.createElement("span");
         category.className = "practice-card-category";
-        category.textContent = categoryLabel(card.category);
-        category.style.backgroundColor = getCategoryColor(categoryList(card.category)[0] || "");
-        category.dataset.category = ["noun", "verb", "adjective", "adverb", "other"].includes(category.textContent)
-            ? category.textContent : "other";
+        renderCategoryBadges(category, card.category);
         details.appendChild(category);
     }
     if (details.children.length) {
@@ -2024,12 +2036,12 @@ async function editCategory(name) {
     const originalCategories = categories;
     hideCategoryContextMenu();
     const validate = value => window.flashcardCategories.add(
-        categories.filter(category => category !== name), normalizeCategory(value.trim()), true
+        categories.filter(category => category !== name), value.trim(), true
     ).error || "";
     const originalColor = getCategoryColor(name);
     const entered = await requestRecordName("category", () => false, validate, name, originalColor);
     if (!entered || categories !== originalCategories || validate(entered)) return;
-    const renamed = normalizeCategory(entered.trim());
+    const renamed = entered.trim();
     const defaults = globalThis.defaultCategoriesBySet?.[currentSet];
     if (Array.isArray(defaults)) globalThis.defaultCategoriesBySet[currentSet] = defaults.map(category => category === name ? renamed : category);
     const chosenColor = document.getElementById("categoryColorPicker")?.value;
@@ -2360,22 +2372,16 @@ function renderCategoryControls() {
     if (!isPro) cardCategory.value = categoryValue(categoryList(cardCategory.value).filter(name => categories.slice(0, 5).includes(name)));
     const page = window.flashcardCategories.page(categories, isPro, categoryPage);
     categoryPage = page.index;
-    // Empty slots stay empty, so paging never moves or stretches the five positions.
-    categoryButtonsContainer.style.gridTemplateColumns = "repeat(5, minmax(0, 1fr))";
     categoryButtonsContainer.classList.toggle("fewer-categories", false);
     categoryButtonsContainer.onfocusout = null;
-    page.values.forEach((name, index) => {
+    page.values.forEach(name => {
         const control = document.createElement("button");
         control.type = "button";
         control.className = "category-btn";
-        const sizingLabel = document.createElement("span");
-        sizingLabel.className = "category-slot-size";
-        sizingLabel.textContent = ["Noun", "Verb", "Adjective", "Adverb", "Other"][index];
-        sizingLabel.setAttribute("aria-hidden", "true");
         const label = document.createElement("span");
         label.className = "category-slot-label";
         label.textContent = name;
-        control.append(sizingLabel, label);
+        control.append(label);
         control.dataset.category = name;
         control.style.setProperty("--category-bg", getCategoryColor(name));
         control.style.color = getCategoryTextColor(getCategoryColor(name));
@@ -2444,13 +2450,13 @@ async function createCategoryFromPlus() {
     const originalCategories = categories;
     const initialColor = categoryColorPalette[categories.length % categoryColorPalette.length][1];
     const name = await requestRecordName("category", () => false, value =>
-        window.flashcardCategories.add(categories, normalizeCategory(value.trim()), hasProStudyModes()).error || "", "", initialColor);
+        window.flashcardCategories.add(categories, value.trim(), hasProStudyModes()).error || "", "", initialColor);
     if (!name || categories !== originalCategories) return;
-    const result = window.flashcardCategories.add(categories, normalizeCategory(name.trim()), hasProStudyModes());
+    const result = window.flashcardCategories.add(categories, name.trim(), hasProStudyModes());
     if (result.error) return;
     categories = result.categories;
     const chosenColor = document.getElementById("categoryColorPicker")?.value;
-    setCategoryColor(normalizeCategory(name.trim()), /^#[\da-f]{6}$/i.test(chosenColor || "") ? chosenColor : initialColor);
+    setCategoryColor(name.trim(), /^#[\da-f]{6}$/i.test(chosenColor || "") ? chosenColor : initialColor);
     categoryPage = Math.floor((categories.length - 1) / 5);
     renderCategoryControls();
     saveCards();
@@ -2739,11 +2745,14 @@ function renderlanguagebtns(){
         langbtn.dataset.recordId=lang.id;
         langbtn.classList.add("lang-btn");
         langbtn.draggable=true;
+        langbtn.title = "Drag to reorder; hold Shift to swap. Alt + Up/Down moves this language.";
+        langbtn.ariaKeyShortcuts = "Alt+ArrowUp Alt+ArrowDown";
         langbtn.addEventListener("contextmenu", event => {
             event.preventDefault();
             renameRecord("language", lang.id);
         });
         langbtn.addEventListener("click",()=>{
+            if (wasDragging) return;
             if (deleteSelectionMode === "language") {
                 deleteTarget.type = "language";
                 deleteTarget.id = lang.id;
@@ -2762,10 +2771,42 @@ function renderlanguagebtns(){
     }
 )}
 
-let draggedLang= null;
-let draggedSet = null;
 let wasDragging = false;
 let deleteSelectionMode = null;
+
+function recordsInOrder(type) {
+    return type === "language" ? languages : sets.filter(set => set.languageId === currentLanguage);
+}
+
+function announceRecordOrder(message) {
+    document.getElementById("recordOrderStatus").textContent = message;
+}
+
+function commitRecordOrder(type, ordered) {
+    if (type === "language") {
+        languages = ordered;
+        renderlanguagebtns();
+    } else {
+        // Replace only this language's slots so other languages keep their order.
+        let index = 0;
+        sets = sets.map(set => set.languageId === currentLanguage ? ordered[index++] : set);
+        renderSets();
+    }
+    saveAppData();
+}
+
+[["language", langoptions, ".lang-btn"], ["set", setsContainer, ".set-btn"]].forEach(([type, container, selector]) => {
+    window.RecordOrder.connect({
+        container, selector,
+        getRecords: () => recordsInOrder(type),
+        commit: ordered => commitRecordOrder(type, ordered),
+        announce: announceRecordOrder,
+        onDragStart: () => { wasDragging = true; },
+        onDragEnd: () => {
+            setTimeout(() => { wasDragging = false; }, 50);
+        }
+    });
+});
 
 function setDeleteSelectionMode(mode) {
     deleteSelectionMode = mode;
@@ -2800,34 +2841,6 @@ deleteSetBtn.addEventListener("click", () => {
 });
 
 
-
-document.addEventListener("dragstart",(e)=>{
-    if (e.target.classList.contains("lang-btn")){
-        draggedLang=e.target.dataset.recordId;
-
-    }
-})
-
-deletelangbtn.addEventListener("dragover",(e)=>{
-    e.preventDefault();
-});
-
-
-deletelangbtn.addEventListener("drop",()=>{
-    if(!draggedLang) return;
-
-    // store what we want to delete
-    deleteTarget.type = "language";
-    deleteTarget.id = draggedLang;
-
-    // show confirmation popup
-    setDeleteSelectionMode(null);
-    showDeletePopup();
-
-    // clear dragged item
-    draggedLang = null;
-
-})
 
 const namePopup = document.getElementById("namePopup");
 const namePopupInput = document.getElementById("namePopupInput");
@@ -2991,58 +3004,6 @@ addlangbtn.addEventListener("click",async ()=>{
     renderlanguagebtns();
 }) 
 
-document.addEventListener("dragstart", (e) => {
-
-    if (e.target.classList.contains("set-btn")) {
-
-        draggedSet = e.target.dataset.recordId;
-        wasDragging = true;
-    }
-});
-
-document.addEventListener("dragend", () => {
-
-    setTimeout(() => {
-       wasDragging = false;
-    }, 50);
-
-});
-
-deleteSetBtn.addEventListener("dragover", (e) => {
-    e.preventDefault(); // IMPORTANT (removes red icon)
-});
-
-deleteSetBtn.addEventListener("dragenter", (e) => {
-    e.preventDefault();
-    deleteSetBtn.classList.add("drag-over");
-});
-
-deleteSetBtn.addEventListener("dragleave", () => {
-    deleteSetBtn.classList.remove("drag-over");
-});
-
-deleteSetBtn.addEventListener("drop", () => {
-    deleteSetBtn.classList.remove("drag-over");
-});
-
-deleteSetBtn.addEventListener("drop", () => {
-        deleteSetBtn.classList.remove("drag-over");
-
-    if (!draggedSet) return;
-    // just store what we want to delete
-    deleteTarget.type = "set";
-    deleteTarget.id = draggedSet;
-
-    // show popup (THIS is the key missing line)
-    setDeleteSelectionMode(null);
-    showDeletePopup();
-
-    draggedSet = null;
-});
-
-
-
-
 function updateSetUsageBars() {
     const plan = window.accountLimits.getPlan();
     const limit = window.accountLimits.limits.cards;
@@ -3099,6 +3060,8 @@ function renderSets() {
         setBtn.dataset.recordId = set.id;
 
         setBtn.draggable = true;
+        setBtn.title = "Drag to reorder; hold Shift to swap. Alt + Up/Down moves this set.";
+        setBtn.ariaKeyShortcuts = "Alt+ArrowUp Alt+ArrowDown";
         setBtn.addEventListener("contextmenu", event => {
             event.preventDefault();
             renameRecord("set", set.id);
@@ -3462,6 +3425,7 @@ function fitCollectionCard(cardElement) {
     const definitionSize = Math.min(16, (wordSize || 19) * 0.8);
     fitCollectionText(definition, definitionSize, Math.min(1, definitionSize / 2));
     fitCollectionText(cardElement.querySelector(".note-card-sentence"), 14, 4);
+    fitCollectionText(cardElement.querySelector(".filter-select.category-badges"), 10, 4);
 }
 
 // Re-measure after the web font swaps in so its final glyph widths are used.
@@ -3497,12 +3461,12 @@ function practiceSettingsMarkup(quizOnly = false, spacedOnly = false) {
             <button type="button" class="practice-reverse-toggle" aria-label="Reverse cards" title="Reverse cards" data-practice-reverse aria-pressed="${practiceReverseSides}">
                 <span class="practice-toggle-track" aria-hidden="true"><span class="practice-toggle-knob"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" focusable="false"><path d="M4 7h16m-5-5 5 5-5 5M20 17H4m5-5-5 5 5 5"/></svg></span></span>
             </button>
-            <button type="button" class="practice-symbol-toggle" title="Show pronunciation" aria-label="Show pronunciation" data-practice-setting="pronunciation" aria-pressed="${practiceShowPronunciation}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5zM15 8c3 2 3 6 0 8M18 5c5 4 5 10 0 14"/></svg></button>
-            <button type="button" class="practice-symbol-toggle" title="Show category" aria-label="Show category" data-practice-setting="category" aria-pressed="${practiceShowCategory}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M3 3h8l10 10-8 8L3 11V3z"/><circle cx="7.5" cy="7.5" r="1"/></svg></button>
-            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="Typing practice" aria-label="Typing practice" data-practice-setting="typing" aria-pressed="${!quizOnly && practiceTypingEnabled}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m4 0h1m4 0h1M6 12h1m4 0h1m4 0h1M7 15h10"/></svg></button>` : ""}
-            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="${quizSession ? "Reveal" : "Quiz"}" aria-label="${quizSession ? "Reveal" : "Quiz"}" data-practice-setting="${quizSession ? "reveal" : "quiz"}" aria-pressed="${modeSelected}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false">${quizSession ? '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M8 3H4v18h16V3h-4M9 3h6v4H9zM8 11l1 1 2-2M14 11h3M8 16l1 1 2-2M14 16h3"/>'}</svg></button>` : ""}
-            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="${spacedSession ? "Reveal" : "Spaced repetition"}" aria-label="${spacedSession ? "Reveal" : "Spaced repetition"}" data-practice-setting="${spacedSession ? "reveal" : "spaced-repetition"}" aria-pressed="${spacedSession ? globalThis.practiceSpacedOverride === "reveal" : spacedOnly}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false">${spacedSession ? '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' : '<rect x="9" y="8" width="6" height="8"/><path d="M3 10a9 9 0 0 1 16-5l2 3M21 3v5h-5M21 14A9 9 0 0 1 5 19l-2-3M3 21v-5h5"/>'}</svg></button>` : ""}
-            ${hasProStudyModes() && revealSession ? `<button type="button" class="practice-symbol-toggle" title="Reveal" aria-label="Reveal" data-practice-setting="reveal" aria-pressed="${!quizOnly && !spacedOnly && !practiceTypingEnabled}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>` : ""}
+            <button type="button" class="practice-symbol-toggle" title="Show pronunciation" aria-label="Show pronunciation" data-practice-setting="pronunciation" aria-pressed="${practiceShowPronunciation}"><img class="practice-setting-icon" src="images/icons/noteicon.png" alt="" aria-hidden="true" draggable="false"></button>
+            <button type="button" class="practice-symbol-toggle" title="Show category" aria-label="Show category" data-practice-setting="category" aria-pressed="${practiceShowCategory}"><img class="practice-setting-icon" src="images/icons/category%20icon.png" alt="" aria-hidden="true" draggable="false"></button>
+            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="Typing practice" aria-label="Typing practice" data-practice-setting="typing" aria-pressed="${!quizOnly && practiceTypingEnabled}"><img class="practice-setting-icon" src="images/icons/typing.png" alt="" aria-hidden="true" draggable="false"></button>` : ""}
+            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="${quizSession ? "Reveal" : "Quiz"}" aria-label="${quizSession ? "Reveal" : "Quiz"}" data-practice-setting="${quizSession ? "reveal" : "quiz"}" aria-pressed="${modeSelected}"><img class="practice-setting-icon" src="images/icons/${quizSession ? "reveal%20icon.png" : "quiz%20icon.png"}" alt="" aria-hidden="true" draggable="false"></button>` : ""}
+            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="${spacedSession ? "Reveal" : "Spaced repetition"}" aria-label="${spacedSession ? "Reveal" : "Spaced repetition"}" data-practice-setting="${spacedSession ? "reveal" : "spaced-repetition"}" aria-pressed="${spacedSession ? globalThis.practiceSpacedOverride === "reveal" : spacedOnly}">${spacedSession ? '<img class="practice-setting-icon" src="images/icons/reveal%20icon.png" alt="" aria-hidden="true" draggable="false">' : '<img class="practice-setting-icon" src="images/icons/spacedrepetitionicon.png" alt="" aria-hidden="true" draggable="false">'}</button>` : ""}
+            ${hasProStudyModes() && revealSession ? `<button type="button" class="practice-symbol-toggle" title="Reveal" aria-label="Reveal" data-practice-setting="reveal" aria-pressed="${!quizOnly && !spacedOnly && !practiceTypingEnabled}"><img class="practice-setting-icon" src="images/icons/reveal%20icon.png" alt="" aria-hidden="true" draggable="false"></button>` : ""}
             ${globalThis.practiceTimer?.settingsMarkup() || ""}
         </div>`;
 }
@@ -3673,12 +3637,7 @@ function renderstudyCards(cardId){
         if (pronunciationText) pronunciationText.textContent = card.pronunciation;
         const categoryBadge = cardDiv.querySelector(".practice-card-category");
         if (categoryBadge) {
-            const category = categoryList(card.category)[0] || "";
-            categoryBadge.textContent = categoryLabel(card.category);
-            categoryBadge.style.backgroundColor = getCategoryColor(category);
-            categoryBadge.title = categoryBadge.textContent;
-            categoryBadge.dataset.category = ["noun", "verb", "adjective", "adverb", "other"].includes(category)
-                ? category : "other";
+            renderCategoryBadges(categoryBadge, card.category);
         }
         addTypingPractice(cardDiv, card);
         scrollcards.appendChild(cardDiv);
@@ -3891,10 +3850,6 @@ scrollcards.addEventListener("click", (event) => {
         scrollcards.querySelector(".settings-btn")?.setAttribute("aria-expanded", "true");
         const focusMode = mode === "quiz" && selected ? "reveal" : mode === "reveal" ? "quiz" : mode;
         scrollcards.querySelector('[data-practice-setting="' + focusMode + '"]')?.focus({preventScroll:true});
-        return;
-    }
-    if (setting.dataset.practiceSetting === "clock-mode") {
-        globalThis.practiceTimer?.switchMode();
         return;
     }
     const selected = setting.getAttribute("aria-pressed") !== "true";
@@ -4579,11 +4534,7 @@ function renderCards(filterCategory="all", { preserveTableScroll = false } = {})
            const select=cardElement.querySelector(".filter-select");
            const dropdown = cardElement.querySelector(".tomato-category-dropdown");
            const menu = cardElement.querySelector(".tomato-category-menu");
-           const currentCategory = categoryLabel(card.category);
-           select.textContent = currentCategory;
-           select.dataset.category = currentCategory;
-           select.style.setProperty("--category-bg", getCategoryColor(categoryList(card.category)[0] || ""));
-           select.title = currentCategory;
+           renderCategoryBadges(select, card.category);
            select.setAttribute("aria-label", `Change category for ${card.word}`);
            const closeMenu = () => {
                menu.hidden = true;
@@ -4602,10 +4553,8 @@ function renderCards(filterCategory="all", { preserveTableScroll = false } = {})
                    const result = toggleCategoryValue(card.category, category);
                    if (result.error) { showLimitMessage(result.error); return; }
                    card.category = result.value;
-                   select.textContent = categoryLabel(card.category);
-                   select.title = select.textContent;
-                   select.dataset.category = categoryList(card.category)[0] || "";
-                   select.style.setProperty("--category-bg", getCategoryColor(category));
+                   renderCategoryBadges(select, card.category);
+                   fitCollectionCard(cardElement);
                    menu.querySelectorAll("button").forEach(item => item.setAttribute("aria-checked", String(categoryList(card.category).includes(item.dataset.category))));
                    closeMenu();
                    select.focus();
@@ -5070,15 +5019,11 @@ function renderCardsTable(matchingCards) {
         const propertyDropdown = document.createElement("div");
         const propertyButton = document.createElement("button");
         const propertyMenu = document.createElement("div");
-        const currentProperty = categoryLabel(card.category);
 
         propertyDropdown.className = "table-property-dropdown";
         propertyButton.type = "button";
         propertyButton.className = "table-property-select";
-        propertyButton.textContent = currentProperty;
-        propertyButton.dataset.category = currentProperty;
-        propertyButton.style.setProperty("--category-bg", getCategoryColor(categoryList(card.category)[0] || ""));
-        propertyButton.title = currentProperty;
+        renderCategoryBadges(propertyButton, card.category);
         propertyButton.setAttribute("aria-label", `Edit category for ${card.word}`);
         propertyButton.setAttribute("aria-haspopup", "listbox");
         propertyButton.setAttribute("aria-expanded", "false");
@@ -5102,11 +5047,8 @@ function renderCardsTable(matchingCards) {
                 const result = toggleCategoryValue(card.category, property);
                 if (result.error) { showLimitMessage(result.error); return; }
                 card.category = result.value;
-                propertyButton.textContent = categoryLabel(card.category);
-                propertyButton.title = propertyButton.textContent;
-                propertyButton.dataset.category = categoryList(card.category)[0] || "";
+                renderCategoryBadges(propertyButton, card.category);
                 propertyMenu.querySelectorAll("button").forEach(item => item.setAttribute("aria-selected", String(categoryList(card.category).includes(item.dataset.category))));
-                propertyButton.style.setProperty("--category-bg", getCategoryColor(property));
                 propertyMenu.hidden = true;
                 propertyButton.setAttribute("aria-expanded", "false");
                 saveCards();

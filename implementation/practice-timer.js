@@ -99,8 +99,7 @@
 
     function settingsMarkup() {
         const label = runningMode === "stopwatch" ? "Show stopwatch" : "Show timer";
-        const modeSetting = `<button type="button" class="practice-symbol-toggle" data-practice-setting="clock-mode" aria-label="Stopwatch mode" aria-pressed="${runningMode === "stopwatch"}" title="Switch to ${runningMode === "stopwatch" ? "timer" : "stopwatch"} (resets the clock)"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h12m-3-3 3 3-3 3M16 14H4m3-3-3 3 3 3"/></svg></button>`;
-        return `<button type="button" class="practice-symbol-toggle" title="${label}" data-practice-setting="clock-visible" aria-label="${label}" aria-pressed="${!clockHidden}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M9 2h6M12 2v3M18 6l2-2"/><circle cx="12" cy="14" r="8"/><path d="M12 9v5l3 2"/></svg></button>` + modeSetting;
+        return `<button type="button" class="practice-symbol-toggle" title="${label}" data-practice-setting="clock-visible" aria-label="${label}" aria-pressed="${!clockHidden}"><img class="practice-setting-icon" src="images/icons/clockicon.png" alt="" aria-hidden="true" draggable="false"></button>`;
     }
 
     function standaloneSettingsMarkup() {
@@ -148,10 +147,6 @@
         stop();
         if (mode === "off") return;
         runningMode = mode === "stopwatch" ? "stopwatch" : "timer";
-        document.querySelectorAll?.('[data-practice-setting="clock-mode"]').forEach(button => {
-            button.setAttribute("aria-pressed", String(runningMode === "stopwatch"));
-            button.title = `Switch to ${runningMode === "stopwatch" ? "timer" : "stopwatch"} (resets the clock)`;
-        });
         remaining.title = runningMode === "stopwatch" ? "Elapsed time" : "Enter as h:mm:ss (for example, 1:30:00), then press play";
         closeButton.setAttribute("aria-label", `End and close ${runningMode}`);
         closeButton.title = `End and close ${runningMode}`;

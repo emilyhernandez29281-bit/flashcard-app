@@ -4,10 +4,33 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const api = require('../implementation/categories.js');
 
+test('category casing survives creation and storage reload with defaults and colors', async () => {
+    const names = ['lowercase', 'UPPERCASE', 'mIxEd Case'];
+    let categories = [];
+    for (const name of names) categories = api.add(categories, name, true).categories;
+    assert.deepEqual(api.normalize(categories), names);
+    assert.ok(api.add(categories, 'MIXED CASE', true).error);
+    const values = new Map(), window = {};
+    vm.runInNewContext(readFileSync(__dirname + '/../implementation/storage.js', 'utf8'), {
+        window, localStorage:{getItem:key=>values.get(key)??null, setItem:(key,value)=>values.set(key,value)}
+    });
+    const adapter = new window.FlashcardStorageAdapters.LocalStorageAdapter('category-case-test', false);
+    await adapter.save({
+        languages:[{id:'en',name:'English'}], sets:[{id:'set',languageId:'en',name:'Basics'}],
+        cards:[{id:'card',languageId:'en',setId:'set',word:'hello',category:JSON.stringify(names)}],
+        settings:{categoriesBySet:{set:names}, defaultCategoriesBySet:{set:['mIxEd Case']}, categoryColorsBySet:{set:{'mIxEd Case':'#AABBCC'}}}
+    });
+    const loaded = await adapter.load();
+    assert.deepEqual(Array.from(loaded.settings.categoriesBySet.set), names);
+    assert.deepEqual(Array.from(loaded.settings.defaultCategoriesBySet.set), ['mIxEd Case']);
+    assert.equal(loaded.settings.categoryColorsBySet.set['mIxEd Case'], '#aabbcc');
+    assert.deepEqual(JSON.parse(loaded.cards[0].category), names);
+});
+
 test('Free can fill the fifth slot but cannot create a sixth category', () => {
     const four = api.normalize().slice(0, 4);
     const result = api.add(four, 'Travel', false);
-    assert.equal(result.categories[4], 'travel');
+    assert.equal(result.categories[4], 'Travel');
     assert.match(api.add(result.categories, 'Food', false).error, /five categories/);
     assert.equal(api.slots(result.categories, false).length, 5);
     assert.ok(api.slots(result.categories, false).every(slot => slot.options === null));
@@ -40,7 +63,7 @@ test('Add appears immediately after the final category, including full-page boun
 
 test('empty lists stay empty and invalid or duplicate category names are rejected', () => {
     assert.deepEqual(api.normalize([]), []);
-    assert.deepEqual(api.normalize([' Travel ', 'travel', '', null, 'all']), ['travel']);
+    assert.deepEqual(api.normalize([' Travel ', 'travel', '', null, 'all']), ['Travel']);
     for (const name of ['', '  ', 'Noun', 'all', 'mastered', 'unmastered', 'a'.repeat(31)]) {
         assert.ok(api.add(api.normalize(), name, true).error);
     }
@@ -577,7 +600,6 @@ test('Pro with exactly five categories has a next page containing only Add and a
     assert.equal(ctx.categoryButtons.length,0);
     assert.equal(ctx.categoryButtonsContainer.children[0].textContent,'+');
     assert.ok(ctx.categoryButtonsContainer.children.some(button=>button.className.includes('category-page-previous')));
-    assert.equal(ctx.categoryButtonsContainer.style.gridTemplateColumns,'repeat(5, minmax(0, 1fr))');
 });
 
 test('a selection on a later page does not replace or shift any first-page label', () => {
@@ -603,7 +625,7 @@ test('creation page deletes a category without deleting cards, then permits a re
     element('namePopupInput').value = 'Travel';
     element('namePopupForm').handlers.submit({ preventDefault() {} });
     await creatingCategory;
-    assert.deepEqual(Array.from(ctx.categories), ['noun', 'adjective', 'adverb', 'other', 'travel']);
+    assert.deepEqual(Array.from(ctx.categories), ['noun', 'adjective', 'adverb', 'other', 'Travel']);
     assert.equal(ctx.categoryButtonsContainer.children.length, 5);
 });
 
@@ -613,17 +635,20 @@ test('Add follows the last category and creating a new category leaves it visibl
     const creating=ctx.categoryButtonsContainer.children.find(button=>button.className.includes('category-add-btn')).handlers.click();
     element('namePopupInput').value='Travel';element('namePopupForm').handlers.submit({preventDefault(){}});
     await creating;
-    assert.deepEqual(Array.from(ctx.categoryButtons,button=>button.dataset.category),['travel']);
+    assert.deepEqual(Array.from(ctx.categoryButtons,button=>button.dataset.category),['Travel']);
     assert.equal(ctx.categoryButtonsContainer.children[1].textContent,'+');
-    assert.ok(ctx.masterFilter.children.some(option=>option.value==='travel'));
+    assert.ok(ctx.masterFilter.children.some(option=>option.value==='Travel'));
 });
 
-test('category colors remain stable across pages and the row always has five fixed slots', () => {
+test('category colors and full labels remain stable across pages', () => {
     const {ctx}=controller(true);
     ctx.categories=[...api.normalize(),...Array.from({length:12},(_,index)=>'custom'+index)];ctx.renderCategoryControls();
     for(let page=0;page<4;page++) {
-        assert.equal(ctx.categoryButtonsContainer.style.gridTemplateColumns,'repeat(5, minmax(0, 1fr))');
-        for(const button of ctx.categoryButtons)assert.equal(button.style['--category-bg'],ctx.getCategoryColor(button.dataset.category));
+        for (const button of ctx.categoryButtons) {
+            assert.equal(button.style['--category-bg'], ctx.getCategoryColor(button.dataset.category));
+            assert.equal(button.children[0].textContent, button.dataset.category);
+            assert.equal(button.children.length, 1);
+        }
         for (const option of ctx.masterFilter.children) {
             assert.equal(option.style.backgroundColor, ['all', 'mastered', 'unmastered'].includes(option.value) ? '#FCE4EC' : ctx.getCategoryColor(option.value));
             assert.equal(option.style.color, '#84373A');
@@ -633,21 +658,19 @@ test('category colors remain stable across pages and the row always has five fix
     }
 });
 
-test('confirmed deletions redistribute the row evenly and allow deleting the final category', async () => {
+test('confirmed deletions preserve remaining controls and allow deleting the final category', async () => {
     const { ctx, element } = controller();
     while (ctx.categories.length) {
         ctx.requestCategoryDeletion(ctx.categories[0]);
         element('confirmDeleteBtn').handlers.click();
         assert.equal(ctx.categoryButtonsContainer.children.length, ctx.categories.length + 1);
         assert.equal(ctx.categoryButtonsContainer.children.at(-1).textContent, '+');
-        assert.equal(ctx.categoryButtonsContainer.style.gridTemplateColumns, 'repeat(5, minmax(0, 1fr))');
     }
     const creatingCategory = ctx.createCategoryFromPlus();
     element('namePopupInput').value = 'Travel';
     element('namePopupForm').handlers.submit({ preventDefault() {} });
     await creatingCategory;
-    assert.equal(ctx.categoryButtonsContainer.children[0].children[1].textContent, 'travel');
-    assert.equal(ctx.categoryButtonsContainer.children[0].children[0].textContent, 'Noun');
+    assert.equal(ctx.categoryButtonsContainer.children[0].children[0].textContent, 'Travel');
 });
 
 test('plus follows Other, opens category creation, validates names, and disappears at five', async () => {
@@ -659,7 +682,6 @@ test('plus follows Other, opens category creation, validates names, and disappea
     const plus = ctx.categoryButtonsContainer.children[4];
     assert.equal(plus.textContent, '+');
     assert.equal(plus.attributes['aria-label'], 'Add category');
-    assert.equal(ctx.categoryButtonsContainer.style.gridTemplateColumns, 'repeat(5, minmax(0, 1fr))');
     const creating = plus.handlers.click();
     assert.equal(element('namePopup').open, true);
     assert.equal(element('namePopupTitle').textContent, 'Enter category:');
@@ -672,7 +694,7 @@ test('plus follows Other, opens category creation, validates names, and disappea
     await creating;
     assert.equal(element('namePopup').open, false);
     assert.equal(ctx.categories.length, 5);
-    assert.equal(ctx.categoryButtonsContainer.children[4].dataset.category, 'travel');
+    assert.equal(ctx.categoryButtonsContainer.children[4].dataset.category, 'Travel');
     assert.equal(ctx.categoryButtonsContainer.children.some(child => child.textContent === '+'), false);
 });
 
@@ -920,4 +942,22 @@ test('a promoted dropdown category retains its saved row position after reload',
     const restored=await adapter.load();
     assert.deepEqual(Array.from(restored.settings.categories),order);
     assert.deepEqual(api.slots(Array.from(restored.settings.categories),true).map(slot=>slot.value),['noun','travel','adjective','adverb','other']);
+});
+
+test('each selected category renders with its own saved color and spelling', () => {
+    const {ctx} = controller(true);
+    ctx.currentSet = 'one';
+    ctx.categories = ['nom', 'informal', 'singular'];
+    ctx.categoryColorsBySet = {one:{nom:'#aabbcc', informal:'#ddccaa', singular:'#aaccbb'}};
+    const container = new Element('button');
+    ctx.renderCategoryBadges(container, JSON.stringify(ctx.categories));
+    assert.deepEqual(container.children.map(badge => badge.textContent), ctx.categories);
+    assert.deepEqual(container.children.map(badge => badge.style.backgroundColor), ['#aabbcc', '#ddccaa', '#aaccbb']);
+    assert.ok(container.children.every(badge => badge.className === 'category-badge'));
+    ctx.renderCategoryBadges(container, 'informal');
+    assert.equal(container.children.length, 1);
+    assert.equal(container.children[0].textContent, 'informal');
+    assert.equal(container.children[0].style.backgroundColor, '#ddccaa');
+    ctx.renderCategoryBadges(container, '');
+    assert.equal(container.children.length, 0);
 });

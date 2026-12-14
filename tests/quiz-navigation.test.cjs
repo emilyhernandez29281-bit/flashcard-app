@@ -157,6 +157,7 @@ test('quiz arrows stay visible and reflect whether navigation is available', () 
         focus() { focusedChoice = this; },
         append(...children) { this.children.push(...children); },
         appendChild(child) { this.children.push(child); },
+        replaceChildren() { this.children = []; },
         setAttribute() {}
     });
     const scrollcards = {
@@ -167,6 +168,7 @@ test('quiz arrows stay visible and reflect whether navigation is available', () 
     const context = vm.createContext({
         quizState:state, practiceReverseSides:false, scrollcards,
         getCategoryColor:() => '#7cb8d0',
+        getCategoryTextColor:() => '#84373a',
         practiceShowPronunciation:true, practiceShowCategory:true, normalizeCategory:value => value,
         dogSpeechBubble:bubble,
         dogphoto:{setAttribute() {}},
@@ -188,7 +190,7 @@ test('quiz arrows stay visible and reflect whether navigation is available', () 
     assert.equal(currentPanel.children[1].children[0].textContent, 'uno');
     assert.deepEqual(currentPanel.children[2].children.map(button => button.textContent), ['one', 'two']);
     assert.deepEqual(currentPanel.children[2].children.map(button => button.dataset.correct), ['true', 'false']);
-    assert.deepEqual(currentPanel.children[1].children[1].children.map(child => child.textContent), ['noun']);
+    assert.equal(currentPanel.children[1].children[1].children[0].children[0].textContent, 'noun');
     context.practiceReverseSides = false;
     context.renderQuizQuestion();
     currentPanel = scrollcards.children.at(-1);
@@ -196,10 +198,11 @@ test('quiz arrows stay visible and reflect whether navigation is available', () 
     assert.deepEqual(currentPanel.children[2].children.map(button => button.textContent), ['uno', 'dos']);
     const detailRow = scrollcards.children.at(-1).children[1].children[1];
     assert.equal(detailRow.className, 'quiz-card-details');
-    assert.deepEqual(detailRow.children.map(child => child.textContent), ['/w?n/', 'noun']);
+    assert.equal(detailRow.children[0].textContent, '/w?n/');
+    assert.equal(detailRow.children[1].children[0].textContent, 'noun');
     context.practiceShowPronunciation = false;
     context.renderQuizQuestion();
-    assert.deepEqual(scrollcards.children.at(-1).children[1].children[1].children.map(child => child.textContent), ['noun']);
+    assert.equal(scrollcards.children.at(-1).children[1].children[1].children[0].children[0].textContent, 'noun');
     context.practiceShowCategory = false;
     context.renderQuizQuestion();
     assert.equal(scrollcards.children.at(-1).children[1].children.length, 1);

@@ -22,20 +22,21 @@ Tomato Tails uses plain HTML, CSS, and JavaScript. No build step or package inst
 
 `index.html` loads scripts in this order; keep the order when editing the page:
 
-1. `implementation/snack-challenges.js`
-2. `implementation/dog-fullness.js`
-3. `implementation/set-goals.js`
-4. The existing external Supabase browser library
-5. `implementation/supabase-client.js`
-6. `implementation/account-limits.js`
-7. `implementation/billing.js`
-8. `implementation/storage.js`
-9. `implementation/categories.js`
-10. `implementation/practice-timer.js`
-11. `implementation/spaced-navigation.js`
-12. `implementation/script.js`
-13. `implementation/goal-filter.js`
-14. `implementation/ad-placement-preview.js`
+1. `implementation/record-order.js`
+2. `implementation/snack-challenges.js`
+3. `implementation/dog-fullness.js`
+4. `implementation/set-goals.js`
+5. The existing external Supabase browser library
+6. `implementation/supabase-client.js`
+7. `implementation/account-limits.js`
+8. `implementation/billing.js`
+9. `implementation/storage.js`
+10. `implementation/categories.js`
+11. `implementation/practice-timer.js`
+12. `implementation/spaced-navigation.js`
+13. `implementation/script.js`
+14. `implementation/goal-filter.js`
+15. `implementation/ad-placement-preview.js`
 
 The domain helpers and storage adapters load before `script.js`, which connects them to the page. `landing-intro.js` remains available in `implementation/` but is not loaded by the current application page.
 
@@ -65,3 +66,5 @@ node --test tests/*.test.cjs
 For browser testing, serve the project root with a temporary local HTTP server. Use a separate test profile or origin to avoid touching real saved data.
 
 After artwork removal, the service worker caches only remaining files. Its cache version was increased so installed copies refresh the updated image references. Missing artwork without a duplicate is excluded from precaching to avoid blocking service worker installation.
+
+Language and set positions are saved as `settings.languageOrder` and `settings.setOrder` arrays of stable IDs. Storage restores these positions for local, folder, and cloud loads, ignoring missing IDs and appending new records. Reordering a set only changes its position within its current language. Dragging above or below a card moves it; Shift-drop swaps positions. Alt + Up/Down moves a focused item without dragging. Delete buttons use click-to-select confirmation only; dropping a language or set onto Delete does nothing.
