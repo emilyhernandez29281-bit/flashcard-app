@@ -4,6 +4,14 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 require('../implementation/dog-fullness.js');
 const fullness = globalThis.DogFullness;
+
+test('a snack can leave the dog hungry enough to need more practice or fill a nearly full dog', () => {
+    const now = Date.now();
+    const hungry = fullness.normalize({level:20, updatedAt:now}, 0, now);
+    assert.equal(fullness.reward(hungry, 'snack', now, () => 0), 30);
+    const nearlyFull = fullness.normalize({level:80, updatedAt:now}, 0, now);
+    assert.equal(fullness.reward(nearlyFull, 'snack', now, () => 0.99), 100);
+});
 const DAY = 86400000;
 const HOUR = DAY / 24;
 const now = 10 * DAY;
@@ -68,23 +76,24 @@ test('reaching full selects a happy expression that persists until hunger drops'
     const restored = fullness.normalize(JSON.parse(JSON.stringify(state)), 0, now);
     assert.equal(fullness.mood(fullness.level(restored, now + 1), restored.happyMood).src, 'images/dogparts/happy%20dog%20heads/happykissydog8.png');
     assert.equal(fullness.mood(fullness.level(restored, now + 59999), restored.happyMood).src, 'images/dogparts/happy%20dog%20heads/happykissydog8.png');
-    assert.equal(fullness.mood(fullness.level(restored, now + 60000), restored.happyMood).src, 'images/dogparts/upsetdog1.png');
+    assert.equal(fullness.mood(fullness.level(restored, now + 60000), restored.happyMood).src, 'images/dogparts/happy%20dog%20heads/happykissydog8.png');
+    assert.equal(fullness.mood(fullness.level(restored, now + 13 * 60000), restored.happyMood).src, 'images/dogparts/upsetdog1.png');
     restored.workSinceGoal = 1;
     fullness.reward(restored, 'goal', now + 60000, () => 0);
     assert.equal(restored.happyMood, 0);
     assert.equal(fullness.mood(restored.level, restored.happyMood).src, 'images/dogparts/happy%20dog%20heads/happydog1.png');
 });
 
-test('every level below full uses the progressively worsening upset sequence', () => {
+test('visibly missing hearts use the progressively worsening upset sequence', () => {
     const names = ['images/dogparts/upsetdog1.png', 'images/dogparts/upsetdog2.png', 'images/dogparts/upsetdog4.png', 'images/dogparts/upsetdog5.png',
         'images/dogparts/upsetdog6.png', 'images/dogparts/upsetdog7.png', 'images/dogparts/dizzydog%20(1).png', 'images/dogparts/upsetdog8.png'];
     for (let index = 0; index < 8; index++) {
-        const mood = fullness.mood(99.99 - index * 12.5);
+        const mood = fullness.mood(98 - index * 12.5);
         assert.equal(mood.src, names[index]);
         assert.ok(readFileSync(`${__dirname}/../${decodeURI(mood.src)}`).length > 0);
         assert.equal(mood.stage, 8 - index);
     }
-    assert.equal(fullness.mood(99.999, 7).src, 'images/dogparts/upsetdog1.png');
+    assert.equal(fullness.mood(99.999, 7).src, 'images/dogparts/happy%20dog%20heads/happykissydog8.png');
     assert.equal(fullness.mood(50, 7).src, 'images/dogparts/upsetdog6.png');
     assert.equal(fullness.mood(0).src, 'images/dogparts/upsetdog8.png');
     assert.equal(fullness.mood(-20).src, 'images/dogparts/upsetdog8.png');
@@ -110,9 +119,10 @@ test('menu emotion updates the head and its alignment without replacing practice
     const ctx = vm.createContext({DogFullness:fullness, dogFullness:{happyMood:7},
         document:{body:{classList:{contains:() => locked}}},
         options:{classList:{contains:() => menuHidden}},
+        goalAchievement:{hidden:true},
         dogphoto:dog, dogHead:{}, dogLegs:{}, dogSpeechBubble:{hidden:true}, dogFrames:[{legs:'images/dogparts/practice%20dog%20heads%20and%20legs/Dogleg1.png'}]});
     vm.runInContext(source.slice(source.indexOf('function renderDogHungerMood('), source.indexOf('function renderDogFullness()')), ctx);
-    ctx.renderDogHungerMood(99);
+    ctx.renderDogHungerMood(98);
     assert.equal(ctx.dogHead.src, 'images/dogparts/upsetdog1.png');
     assert.equal(properties['--head-top'], '-8.54px');
     ctx.renderDogHungerMood(100);
@@ -130,11 +140,59 @@ test('menu emotion updates the head and its alignment without replacing practice
     ctx.dogHead.src = 'quiz-pose';
     ctx.renderDogHungerMood(50);
     assert.equal(ctx.dogHead.src, 'quiz-pose');
+    ctx.goalAchievement.hidden = false;
+    ctx.renderDogHungerMood(100);
+    assert.equal(ctx.dogHead.src, 'images/dogparts/happy%20dog%20heads/happykissydog8.png');
+    ctx.renderDogHungerMood(50);
+    assert.equal(ctx.dogHead.src, 'images/dogparts/upsetdog6.png');
     menuHidden = false;
     locked = true;
     ctx.dogHead.src = 'closed-eyes';
     ctx.renderDogHungerMood(50);
     assert.equal(ctx.dogHead.src, 'closed-eyes');
+});
+
+test('achievement shows current hunger and feeding refreshes it after eating with either motion setting', () => {
+    for (const reducedMotion of [false, true]) {
+        const state = fullness.normalize({level:80, updatedAt:Date.now()}, 0);
+        const timers = new Map();
+        const image = {addEventListener(type, handler) {this[type] = handler;}, remove() {this.removed = true;}};
+        const meter = {setAttribute() {}, querySelectorAll:() => []};
+        const ctx = vm.createContext({
+            SnackChallenges:{consume:() => true}, snackChallenges:{}, goalGiftFoodName:'Tomato cereal',
+            document:{body:{classList:{contains:() => false}},
+                getElementById:() => meter, createElement:() => image},
+            window:{matchMedia:() => ({matches:reducedMotion})},
+            options:{classList:{contains:() => true}}, goalAchievement:{hidden:false},
+            DogFullness:{...fullness, reward:(state, activity, now) => fullness.reward(state, activity, now, () => 0.99)},
+            dogFullness:state, dogMoodPreviewLevel:null, dogFullnessRewardTimer:null,
+            dogphoto:{style:{setProperty() {}}, setAttribute() {}, appendChild() {}},
+            dogHead:{}, dogLegs:{}, dogFrames:[{legs:'practice-legs'}], dogSpeechBubble:{},
+            startButton:{hidden:true}, vendingMachinePanel:{hidden:true},
+            goalGiftPopup:{open:true}, goalGiftFeedOptions:{hidden:false}, goalFoodReward:{hidden:false},
+            goalFoodAnnouncement:{}, goalPreviewActive:false, cancelGoalFoodDrag() {}, positionGoalGiftPopup() {},
+            saves:0, saveAppData() {ctx.saves++;},
+            setTimeout(callback, delay) {timers.set(delay, callback); return delay;},
+            clearTimeout(id) {timers.delete(id);}
+        });
+        vm.runInContext(source.slice(source.indexOf('function renderDogHungerMood('),
+            source.indexOf('// Recompute from the saved timestamp')), ctx);
+        vm.runInContext(source.slice(source.indexOf('let dogEatingAnimation ='), source.indexOf('function feedDogSnack(')), ctx);
+        vm.runInContext(source.slice(source.indexOf('function feedGoalGift()'), source.indexOf('function cancelGoalFoodDrag()')), ctx);
+        ctx.renderDogFullness();
+        assert.equal(ctx.dogHead.src, fullness.mood(80).src);
+        assert.equal(ctx.feedGoalGift(), true);
+        assert.equal(state.level, 100);
+        assert.equal(ctx.saves, 1);
+        if (!reducedMotion) {
+            image.load();
+            timers.get(3300)();
+            assert.equal(image.removed, true);
+        }
+        assert.equal(ctx.dogHead.src, fullness.mood(100, state.happyMood).src);
+        assert.equal(ctx.feedGoalGift(), false);
+        assert.equal(ctx.saves, 1);
+    }
 });
 
 test('new dogs start full; legacy inactivity and time outside the app drain hearts', () => {
@@ -155,7 +213,7 @@ test('opening each practice mode starts with the same real hunger head and align
             const classList = {contains:name => classes.has(name), add:name => classes.add(name), remove() {}, toggle() {}};
             const ctx = vm.createContext({DogFullness:{mood:fullness.mood, level:() => level}, dogFullness:{happyMood:7},
                 currentLanguage:'en', currentSet:null, document:{body:{classList:{contains:() => false}}},
-                options:{classList}, mainBoard:{classList}, scrollcards:{classList}, backbtn4:{classList}, ketchupMeterContainer:{classList},
+                options:{classList}, goalAchievement:{hidden:true}, mainBoard:{classList}, scrollcards:{classList}, backbtn4:{classList}, ketchupMeterContainer:{classList},
                 dogHead:{}, dogLegs:{}, dogFrames:[{legs:'images/dogparts/practice%20dog%20heads%20and%20legs/Dogleg1.png'}], dogSpeechBubble:{},
                 dogphoto:{classList, style:{setProperty(name, value) {properties[name] = value;}}, setAttribute() {}},
                 hideMasteredAnimation() {}, hideGoalAchievement() {}, setDogFrame() {ctx.dogHead.src = 'images/dogparts/practice%20dog%20heads%20and%20legs/Doghead1.png';}});
@@ -249,17 +307,37 @@ test('fullness survives storage normalization and reload with its original times
     assert.equal(fullness.level(restored, now + 2 * HOUR), 37);
 });
 
-test('twenty hearts display partial fullness and an accessible numeric value', () => {
-    const hearts = Array.from({length:20}, () => ({style:{}}));
+test('hearts display half-heart steps and an accessible numeric value', () => {
+    const hearts = Array.from({length:24}, () => ({style:{}}));
     const meter = {setAttribute(name, value) {this[name] = value;}, querySelectorAll:() => hearts};
     const ctx = vm.createContext({document:{getElementById:() => meter},
-        DogFullness:{level:() => 52.5}, dogFullness:{}, dogMoodPreviewLevel:null, renderDogHungerMood() {}});
+        DogFullness:{...fullness, level:() => 52.5}, dogFullness:{}, dogMoodPreviewLevel:null, renderDogHungerMood() {}});
     vm.runInContext(source.slice(source.indexOf('function renderDogFullness()'),
         source.indexOf('function rewardDogFullness(')), ctx);
     ctx.renderDogFullness();
-    assert.deepEqual(hearts.map(heart => heart.style.width), [...Array(10).fill('100%'), '50%', ...Array(9).fill('0%')]);
-    assert.equal(meter['aria-valuenow'], '53');
-    assert.equal(meter['aria-valuetext'], '10.5 of 20 hearts full');
+    assert.deepEqual(hearts.map(heart => heart.style.width), [...Array(12).fill('100%'), '50%', ...Array(11).fill('0%')]);
+    assert.equal(meter['aria-valuenow'], '52');
+    assert.equal(meter['aria-valuetext'], '12.5 of 24 hearts full');
+});
+
+test('a tiny hunger drop keeps all hearts filled and the happy face until half a heart is visible', () => {
+    const hearts = Array.from({length:24}, () => ({style:{}}));
+    const meter = {setAttribute() {}, querySelectorAll:() => hearts};
+    let level = 100;
+    const ctx = vm.createContext({document:{getElementById:() => meter},
+        DogFullness:{...fullness, level:() => level}, dogFullness:{}, dogMoodPreviewLevel:null,
+        renderDogHungerMood(value) {ctx.face = fullness.mood(value, 7).src;}});
+    vm.runInContext(source.slice(source.indexOf('function renderDogFullness()'),
+        source.indexOf('function rewardDogFullness(')), ctx);
+    for (level of [100, 99.99, 99.5, 99]) {
+        ctx.renderDogFullness();
+        assert.ok(hearts.every(heart => heart.style.width === '100%'));
+        assert.match(ctx.face, /happy%20dog%20heads/);
+    }
+    level = 98.9;
+    ctx.renderDogFullness();
+    assert.ok(Math.abs(parseFloat(hearts[23].style.width) - 50) < 0.001);
+    assert.match(ctx.face, /upsetdog1/);
 });
 
 test('preview slider changes the displayed hearts and mood without saving or changing real hunger', () => {
@@ -273,17 +351,17 @@ test('preview slider changes the displayed hearts and mood without saving or cha
     const saved = JSON.stringify(state);
     const ctx = vm.createContext({
         document:{getElementById:id => id === 'dogFullness' ? meter : {}},
-        DogFullness:{level:() => 35, mood:fullness.mood}, dogFullness:state, dogMoodPreviewLevel:null,
+        DogFullness:{...fullness, level:() => 35}, dogFullness:state, dogMoodPreviewLevel:null,
         dogMoodPreviewButton:button, dogMoodPreviewPanel:panel, dogMoodPreviewSlider:slider,
         dogMoodPreviewOutput:output, saveAppData() {assert.fail('preview must never save');},
         renderDogHungerMood(level) {ctx.displayedMood = fullness.mood(level, state.happyMood).src;}
     });
     vm.runInContext(source.slice(source.indexOf('function renderDogFullness()'), source.indexOf('function rewardDogFullness(')), ctx);
     vm.runInContext(source.slice(source.indexOf('function updateDogMoodPreviewLabel()'), source.indexOf('function showMainBoardDog()')), ctx);
-    for (const [level, name] of [[100,'images/dogparts/happy%20dog%20heads/happykissydog8.png'], [99,'images/dogparts/upsetdog1.png'], [50,'images/dogparts/upsetdog6.png'], [0,'images/dogparts/upsetdog8.png']]) {
+    for (const [level, name] of [[100,'images/dogparts/happy%20dog%20heads/happykissydog8.png'], [99,'images/dogparts/happy%20dog%20heads/happykissydog8.png'], [50,'images/dogparts/upsetdog6.png'], [0,'images/dogparts/upsetdog8.png']]) {
         ctx.previewDogMood(level);
         assert.equal(panel.hidden, false);
-        assert.equal(meter['aria-valuenow'], String(level));
+        assert.equal(meter['aria-valuenow'], String(Math.round(fullness.displayLevel(level))));
         assert.equal(ctx.displayedMood, name);
         assert.equal(slider.value, String(level));
         assert.match(output.textContent, /% full/);

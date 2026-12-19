@@ -47,13 +47,27 @@ test('date search opens the matching month and highlights the day, including ear
 test('partial and invalid dates do not navigate, and clearing removes the highlight', () => {
     const ctx = calendarContext(true);
     ctx.searchCollectionDate('02/14/26');
-    for (const value of ['', '02', '02/14', '02/14/2', '02/29/27', '04/31/26', '13/01/26', '01/00/26', '02/14/25']) {
+    for (const value of ['', '02', '02/14', '02/14/2', '02/29/27', '04/31/26', '13/13/26', '01/00/26', '02/14/25', 'February 29, 2027', 'Unknown 14 2026']) {
         assert.equal(ctx.searchCollectionDate(value), false, value);
         assert.equal(ctx.collectionCalendarMonth, 1);
         assert.equal(ctx.collectionCalendarYear, 2026);
         ctx.renderCollectionCalendar();
         assert.doesNotMatch(ctx.notesContainer.innerHTML, /data-date-search-match/);
     }
+});
+
+test('date search accepts month names and both numeric date orders with short and full years', () => {
+    const ctx = calendarContext(true);
+    for (const value of ['December 15, 2026', 'december 15 26', '15 December 2026', '15/12/26', '15/12/2026', '12/15/26', '12/15/2026']) {
+        assert.equal(ctx.searchCollectionDate(value), true, value);
+        assert.equal(ctx.collectionCalendarMonth, 11, value);
+        assert.equal(ctx.collectionCalendarYear, 2026, value);
+        assert.equal(vm.runInContext('collectionCalendarSearchDate', ctx), '2026-12-15', value);
+    }
+    assert.equal(ctx.searchCollectionDate('03/04/26'), true);
+    assert.equal(vm.runInContext('collectionCalendarSearchDate', ctx), '2026-03-04');
+    assert.equal(ctx.searchCollectionDate('29/02/28'), true);
+    assert.equal(vm.runInContext('collectionCalendarSearchDate', ctx), '2028-02-29');
 });
 
 test('calendar defaults to the current month and renders only the sleeping bread calendar', () => {
@@ -93,6 +107,18 @@ test('Calendar opens a box of twelve months; a hot dog opens its calendar and Al
     assert.match(ctx.notesContainer.innerHTML, /View February 2028/);
     ctx.pickMonth(1);
     assert.equal((ctx.notesContainer.innerHTML.match(/class="collection-calendar-day(?: earned-tomato)?"/g) || []).length, 29);
+});
+
+test('the month picker raises only the current month in the current year', () => {
+    const ctx = calendarContext(true);
+    const today = new Date();
+    ctx.renderCollectionCalendar();
+    assert.match(ctx.notesContainer.innerHTML, new RegExp(`data-calendar-month="${today.getMonth()}" aria-current="date"`));
+    assert.equal((ctx.notesContainer.innerHTML.match(/aria-current="date"/g) || []).length, 1);
+    ctx.jumpYear(today.getFullYear() + 1);
+    assert.doesNotMatch(ctx.notesContainer.innerHTML, /aria-current="date"/);
+    ctx.jumpYear(today.getFullYear());
+    assert.match(ctx.notesContainer.innerHTML, new RegExp(`data-calendar-month="${today.getMonth()}" aria-current="date"`));
 });
 
 test('arrows cross year boundaries and restore the previous month', () => {

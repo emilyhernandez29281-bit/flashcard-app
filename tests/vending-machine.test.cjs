@@ -7,11 +7,12 @@ const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
 test('Rewards provides all snacks for scrolling without machine artwork, prices, or deposit controls', () => {
     const html = readFileSync(`${__dirname}/../index.html`, 'utf8');
     const collect = html.slice(html.indexOf('<section id="vendingMachinePanel"'), html.indexOf('<section id="subscriptionPanel"'));
-    assert.match(collect, /<h2 id="snackCollectTitle">Rewards<\/h2>/);
+    assert.match(collect, /aria-label="Rewards"/);
+    assert.doesNotMatch(collect, /<h2|snackCollectTitle/);
     assert.doesNotMatch(collect, /Vendingmachinebackground|vending-machine-art|vending-price|vendingTomatoCount|vendingMachineCredit/);
     const products = [...collect.matchAll(/<div class="vending-product[^>]+>/g)];
-    assert.equal(products.length, 7);
-    assert.equal(products.filter(([tag]) => !/\shidden/.test(tag)).length, 7);
+    assert.equal(products.length, 8);
+    assert.equal(products.filter(([tag]) => !/\shidden/.test(tag)).length, 8);
 });
 
 test('Collect opens and closes when all legacy payment controls are absent', () => {
@@ -31,10 +32,15 @@ test('Collect opens and closes when all legacy payment controls are absent', () 
 });
 
 function browsing() {
+    let dropTarget;
+    const dogHead = {classList:{toggle(){}, remove(){}}};
+    const ghost = {style:{}, setAttribute(){}, remove(){}};
     const html = readFileSync(`${__dirname}/../index.html`, 'utf8');
     const products = [...html.matchAll(/class="vending-product[^\"]*" data-name="([^\"]+)" data-cost="(\d+)"/g)]
         .map(([,name,cost]) => [name,cost])
-        .map(([name,cost]) => ({dataset:{name,cost:String(cost)},handlers:{},setAttribute(name,value) { this[name] = value; },addEventListener(type,handler) { this.handlers[type] = handler; }}));
+        .map(([name,cost]) => ({dataset:{name,cost:String(cost)},handlers:{},classList:{contains:() => true},
+            setPointerCapture(){}, hasPointerCapture:() => false, querySelector:() => ({cloneNode:() => ghost}),
+            setAttribute(name,value) { this[name] = value; },addEventListener(type,handler) { this.handlers[type] = handler; }}));
     const prices = Array.from({length:3}, () => ({handlers:{},setAttribute(name,value) { this[name] = value; },addEventListener(type,handler) { this.handlers[type] = handler; }}));
     const elements = {};
     const get = id => elements[id] ||= {
@@ -46,17 +52,36 @@ function browsing() {
     get('vendingProducts').querySelectorAll = () => products;
     const context = vm.createContext({
         tomatoes:50, details:[], openSnackDetails(product) { context.details.push(product.dataset.name); }, purchases:[], buyVendingProduct(product) { context.purchases.push(product.dataset.name); },
-        document:{getElementById:get},
+        dogHead, dogEatingAnimation:null, fed:[], feedDogSnack(name){context.fed.push(name);},
+        document:{getElementById:get, elementFromPoint:() => dropTarget, body:{appendChild(){}}},
         vendingMachinePanel:{hidden:false,querySelectorAll:() => prices}
     });
-    const start = source.indexOf('function initializeVendingProducts()');
+    const start = source.indexOf('let snackDrag =');
     vm.runInContext(source.slice(start,source.indexOf('function buyVendingProduct(',start)), context);
-    return {context,get,products,prices,costs:() => prices.map(price => price.textContent)};
+    return {context,get,products,prices,costs:() => prices.map(price => price.textContent), aimAtDog(){dropTarget = dogHead;}};
 }
+
+test('a dragged reward feeds the dog only when dropped on its head', () => {
+    const {context, products, aimAtDog} = browsing();
+    const {handlers} = products[0];
+    const down = {button:0, pointerId:1, clientX:20, clientY:60};
+    const moved = {...down, clientY:20};
+    handlers.pointerdown(down);
+    handlers.pointermove(moved);
+    handlers.pointerup(moved);
+    assert.deepEqual(context.fed, []);
+    handlers.pointerdown(down);
+    aimAtDog();
+    handlers.pointermove(moved);
+    handlers.pointerup(moved);
+    handlers.click({detail:1});
+    assert.deepEqual(context.fed, ['Tomato cereal']);
+    assert.deepEqual(context.details, []);
+});
 
 test('all rewards are available to native vertical scrolling and keyboard activation', () => {
     const {get,products,context} = browsing();
-    assert.equal(products.length,7);
+    assert.equal(products.length,8);
     assert.ok(products.every(product => !product.hidden && product.tabIndex === 0));
     assert.equal(get('vendingProducts').handlers.wheel,undefined);
     assert.equal(get('vendingProducts').handlers.keydown,undefined);

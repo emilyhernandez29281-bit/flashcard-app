@@ -224,6 +224,9 @@
                 vendingTomatoes: Number.isFinite(Number(settings.vendingTomatoes)) ? Math.max(0, Math.floor(Number(settings.vendingTomatoes))) : 0,
                 snackChallenges: globalThis.SnackChallenges?.normalize(settings.snackChallenges) || {reviews:0, days:[], claimed:{}},
                 masterFilterValue: settings.masterFilterValue || "all",
+                masterFilterValues: Array.isArray(settings.masterFilterValues)
+                    ? [...new Set(settings.masterFilterValues.filter(value => typeof value === "string" && value !== "all"))]
+                    : [settings.masterFilterValue || "all"],
                 goalCompletionDates: Array.isArray(settings.goalCompletionDates)
                     ? [...new Set(settings.goalCompletionDates.filter(date => typeof date === "string"))]
                     : [],

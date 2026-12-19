@@ -3,6 +3,28 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
+test('note visibility hides and restores fields without clearing their draft text', () => {
+    const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
+    const field = value => ({value, hidden:false, checked:false, classList:{toggle() {}}});
+    const ctx = vm.createContext({
+        showPronunciationField:false, showSentenceField:false, showCategoryField:true,
+        showPronunciationSetting:field(''), showSentenceSetting:field(''), showCategorySetting:field(''),
+        cardForm:{classList:{toggle() {}}}, cardPronunciationInput:field('bon-zhoor'),
+        cardSentenceInput:field('Bonjour, mon ami.'), categoryButtonsContainer:field(''),
+        cardCategory:field(''), categoryButtons:[], updateCategorySelection() {}
+    });
+    vm.runInContext(source.slice(source.indexOf('function applyCardFieldSettings('), source.indexOf('function closeCardSettings(')), ctx);
+    ctx.applyCardFieldSettings();
+    assert.equal(ctx.cardPronunciationInput.hidden, true);
+    assert.equal(ctx.cardSentenceInput.hidden, true);
+    ctx.showPronunciationField = ctx.showSentenceField = true;
+    ctx.applyCardFieldSettings();
+    assert.equal(ctx.cardPronunciationInput.hidden, false);
+    assert.equal(ctx.cardSentenceInput.hidden, false);
+    assert.equal(ctx.cardPronunciationInput.value, 'bon-zhoor');
+    assert.equal(ctx.cardSentenceInput.value, 'Bonjour, mon ami.');
+});
+
 test('reopening card creation preserves every combination of visible fields', () => {
     const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
     const handler = source.slice(source.indexOf('createcard.addEventListener("click"'), source.indexOf('backbtn0.addEventListener("click"'));
@@ -13,6 +35,7 @@ test('reopening card creation preserves every combination of visible fields', ()
         const applied = [];
         const context = vm.createContext({
             createcard: { addEventListener(event, callback) { open = callback; } },
+            recentlyCreatedCardIds:new Set(), successMessage:element(),
             showPronunciationField: expected[0],
             showSentenceField: expected[1],
             showCategoryField: expected[2],

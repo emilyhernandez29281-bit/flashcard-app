@@ -10,15 +10,15 @@
         <meta name="apple-mobile-web-app-title" content="Flashcards">
         <title>Tomato Tails — Cozy language flashcards</title>
         <link rel="manifest" href="manifest.json">
-        <link rel="icon" href="images/icons/icon-192.png" sizes="192x192" type="image/png">
-        <link rel="apple-touch-icon" href="images/icons/icon-180.png">
+        <link rel="icon" href="images/icons/app-icon-192.png" sizes="192x192" type="image/png">
+        <link rel="apple-touch-icon" href="images/icons/apple-touch-icon-180.png">
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap" rel="stylesheet">
         <link rel="preload" as="image" href="images/artwork/actualnewBigspeechbubble.png">
         <link rel="preload" as="image" href="images/practicemodeimages/correctsmallredspeechbubble.png">
         <link rel="preload" as="image" href="images/practicemodeimages/smallgreenbubble.png">
-        <link rel="stylesheet" href="implementation/style.css?v=495">
+        <link rel="stylesheet" href="implementation/style.css?v=526">
     </head>
         <body class="auth-locked">
             <div class="collection-tomato-vine">
@@ -57,7 +57,7 @@
                     </form>
                     <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
                     <div id="authLoading" class="auth-loading" role="status" aria-live="polite" hidden>
-                        <img src="images/artwork/tomatoloading1.gif" alt="">
+                        <img src="images/website-only/tomatoloading1%20(1).gif" alt="">
                         <span>Signing in...</span>
                     </div>
                 </div>
@@ -98,17 +98,17 @@
                             <span id="dogFullnessReward" class="visually-hidden" role="status" aria-live="polite"></span>
                         </div>
                     </div>
-                    <section id="vendingMachinePanel" aria-labelledby="snackCollectTitle" hidden>
+                    <section id="vendingMachinePanel" aria-label="Rewards" hidden>
                         <div class="vending-machine-display">
-                            <h2 id="snackCollectTitle">Rewards</h2>
                             <div id="vendingProducts" class="vending-products" aria-label="Snack rewards. Scroll to browse." tabindex="0">
-                                <div class="vending-product" data-name="Tomato cereal" data-cost="3000"><img src="images/reward%20images/tomatocereal.png" alt="Tomato cereal" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span><progress class="snack-progress" max="1" value="0" aria-label="Snack challenge progress"></progress></span></div>
-                                <div class="vending-product" data-name="Tomato chips" data-cost="2000"><img src="images/reward%20images/tomatochips.png" alt="Tomato chips" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span><progress class="snack-progress" max="1" value="0" aria-label="Snack challenge progress"></progress></span></div>
-                                <div class="vending-product vending-product-juice" data-name="Tomato juice" data-cost="2500"><img src="images/reward%20images/thirdstudymode.png" alt="Tomato juice" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span><progress class="snack-progress" max="1" value="0" aria-label="Snack challenge progress"></progress></span></div>
-                                <div class="vending-product vending-product-full-art vending-product-sandwich" data-name="Tomato sandwich" data-cost="3500"><img src="images/reward%20images/tomatosandwich.png" alt="Tomato sandwich" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span><progress class="snack-progress" max="1" value="0" aria-label="Snack challenge progress"></progress></span></div>
-                                <div class="vending-product vending-product-full-art" data-name="Tomato ice cream" data-cost="1500"><img src="images/reward%20images/actualtomatoicecream.png" alt="Tomato ice cream" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span><progress class="snack-progress" max="1" value="0" aria-label="Snack challenge progress"></progress></span></div>
-                                <div class="vending-product vending-product-full-art vending-product-boba" data-name="Tomato boba" data-cost="3000"><img src="images/reward%20images/tomatoboba.png" alt="Tomato boba" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span><progress class="snack-progress" max="1" value="0" aria-label="Snack challenge progress"></progress></span></div>
-                                <div class="vending-product vending-product-slice" data-name="Tomato slice" data-cost="1000"><img src="images/reward%20images/secondstudymode.png" alt="Tomato slice" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span><progress class="snack-progress" max="1" value="0" aria-label="Snack challenge progress"></progress></span></div>
+                                <div class="vending-product" data-name="Tomato cereal" data-cost="3000"><img src="images/reward%20images/tomatocereal.png" alt="Tomato cereal" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span></span></div>
+                                <div class="vending-product" data-name="Tomato chips" data-cost="2000"><img src="images/reward%20images/tomatochips.png" alt="Tomato chips" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span></span></div>
+                                <div class="vending-product vending-product-juice" data-name="Tomato juice" data-cost="2500"><img src="images/reward%20images/thirdstudymode.png" alt="Tomato juice" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span></span></div>
+                                <div class="vending-product vending-product-full-art vending-product-sandwich" data-name="Tomato sandwich" data-cost="3500"><img src="images/reward%20images/tomatosandwich.png" alt="Tomato sandwich" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span></span></div>
+                                <div class="vending-product vending-product-full-art" data-name="Tomato ice cream" data-cost="1500"><img src="images/reward%20images/actualtomatoicecream.png" alt="Tomato ice cream" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span></span></div>
+                                <div class="vending-product vending-product-full-art vending-product-boba" data-name="Tomato boba" data-cost="3000"><img src="images/reward%20images/tomatoboba.png" alt="Tomato boba" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span></span></div>
+                                <div class="vending-product vending-product-slice" data-name="Tomato slice" data-cost="1000"><img src="images/reward%20images/secondstudymode.png" alt="Tomato slice" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span></span></div>
+                                <div class="vending-product vending-product-full-art" data-name="Tomato chocolate" data-cost="2500"><img src="images/reward%20images/tomato%20chocolate.png" alt="Tomato chocolate" draggable="false"><span class="snack-progress-display"><span class="snack-progress-count" aria-hidden="true"></span></span></div>
                             </div>
                         </div>
                     </section>
@@ -159,8 +159,9 @@
                                 <h2 id="goalAchievementTitle">Congrats! You reached your daily goal!</h2>
                             </div>
                             <div class="goal-achievement-gif-frame">
-                                <img id="achievementGif" src="images/website-only/reacheddailygoalpage/rainingtomatoes.gif" alt="Raining tomatoes celebrating your daily goal!">
+                                <img id="achievementGif" src="images/website-only/reacheddailygoalpage/rainingtomatoes.gif" alt="" aria-hidden="true" hidden>
                             </div>
+                            <button id="closeGoalPreview" type="button" hidden>Close preview</button>
                             <div class="goal-achievement-actions">
                                 <button id="returnToOptionsBtn" type="button" aria-label="Return to options" title="Return to options"><img src="images/website-only/reacheddailygoalpage/Achievement_Back_Button.png" alt=""></button>
                                 <button id="keepPracticingBtn" type="button" aria-label="Continue to the next set's daily goal" title="Continue to the next set's daily goal"><img src="images/website-only/reacheddailygoalpage/Achievement_Front_Button.png" alt=""></button>
@@ -175,6 +176,7 @@
                 <img src="images/shared/leafonredbackground.png" id="leafOnRedBoard" alt="">
                 <div id="dogphoto" role="group" aria-label="cute dog">
                     <img id="dogHead" class="dog-head" src="images/dogparts/practice%20dog%20heads%20and%20legs/Doghead1.png" alt="" role="button" tabindex="0" aria-label="Open Rewards" aria-controls="vendingMachinePanel" aria-expanded="false">
+                    <span id="snackReaction" class="visually-hidden" role="status" aria-live="polite"></span>
                     <img id="dogLegs" class="dog-legs" src="images/dogparts/practice%20dog%20heads%20and%20legs/Dogleg1.png" alt="">
                     <div class="dog-speech-bubble">
                     <span id="dogSpeechBubble" aria-hidden="true" hidden></span>
@@ -212,7 +214,7 @@
                             <div id="optionsPagesTrack">
                             <section id="mainOptionsPage" class="options-page options-page-main" aria-label="Main options">
                                 <button id="createcard" class="createcardButton" type="button" title="Create">
-                                    <img src="ketchup.PNG" id="ketchup" alt="">
+                                    <img src="images/artwork/ketchup.PNG" id="ketchup" alt="">
                                 </button>
                                 <button id="startpractice" class="StartPractice" type="button" title="Practice">
                                     <img src="images/optionspage/tomato.PNG" id="tomato" alt="">
@@ -249,18 +251,31 @@
                     <img src="images/shared/enterbutton.png" alt="">
                 </button>
                 <div id="cardSettingsPanel" class="card-settings-panel" role="group" aria-label="Visible flashcard fields" hidden>
-                    <label title="Pronunciation">
-                        <input id="showPronunciationSetting" type="checkbox" aria-label="Pronunciation" checked>
-                        <svg class="card-setting-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 4 6 8H3v8h3l5 4V4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/></svg>
-                    </label>
-                    <label title="Sentence">
-                        <input id="showSentenceSetting" type="checkbox" aria-label="Sentence" checked>
-                        <svg class="card-setting-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
-                    </label>
-                    <label title="Category">
+                    <label class="card-setting-control" title="Category">
                         <input id="showCategorySetting" type="checkbox" aria-label="Category" checked>
-                        <svg class="card-setting-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3h8l10 10-8 8L3 11V3z"/><circle cx="7.5" cy="7.5" r="1"/></svg>
+                        <img class="card-setting-icon" src="images/icons/pinkcategorysymbol2.png" alt="" draggable="false">
                     </label>
+                    <button id="cardNotesButton" class="card-setting-control" type="button" title="Notes visibility" aria-label="Notes visibility" aria-expanded="false" aria-controls="cardNotesPanel">
+                        <img class="card-setting-icon" src="images/icons/pinknotes.png" alt="" draggable="false">
+                    </button>
+                    <button id="cardUploadButton" class="card-setting-control" type="button" title="Import flashcards from a text file" aria-label="Import flashcards from a text file" aria-haspopup="dialog" aria-controls="cardImportDialog">
+                        <img class="card-setting-icon" src="images/icons/pinkuploadtextfilesymbol.png" alt="" draggable="false">
+                    </button>
+                    <div id="cardNotesPanel" class="card-notes-panel" role="group" aria-label="Notes visibility" hidden>
+                        <div class="card-notes-list">
+                        <label class="card-note-row">
+                            <span>Pronunciation</span>
+                            <input id="showPronunciationSetting" type="checkbox" aria-label="Show pronunciation" checked>
+                            <svg class="note-visibility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg>
+                        </label>
+                        <label class="card-note-row">
+                            <span>Sentence</span>
+                            <input id="showSentenceSetting" type="checkbox" aria-label="Show sentence" checked>
+                            <svg class="note-visibility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg>
+                        </label>
+                        </div>
+                        <div class="card-notes-footer"><span class="card-notes-plus" aria-hidden="true">+</span></div>
+                    </div>
                 </div>
                 <form  id="cardForm">
                     <h2>Create your Flashcards</h2>
@@ -281,6 +296,7 @@
                         <p id="categorySelectionMessage" hidden></p>
                         <p id="successMessage" class="success-message-hidden">
                             Card has been created!
+                            <button id="viewCreatedCards" type="button">click here to see in collection</button>
                         </p>
                         <p id="errorMessage" class="error-message-hidden">
                             This card already exists!
@@ -306,7 +322,7 @@
             <button id="backbutton3" class="back-button3">
                   <img src="images/shared/backicon.png" id="back3" alt="arrow">
             </button>
-                 <input type="text" id="searchBar" placeholder="Search..." class="search-bar"/>
+                 <input type="text" id="searchBar" aria-label="Search cards or dates" class="search-bar"/>
                  <select id="masterFilter" class="hidden-Filter">
                     <option value="all">all</option>
                     <option value="noun">noun</option>
@@ -380,11 +396,11 @@
                 </div>
             </dialog>
             <div id="practiceTimerStatus" class="practice-timer-status" tabindex="0" role="group" aria-label="Movable clock. Drag to move, or use arrow keys when focused." title="Drag to move the clock" hidden>
-                <img class="practice-session-tomato" src="images/artwork/actualactualclockbackground.png" alt="" draggable="false">
-                <button id="practiceTimerClose" type="button" aria-label="End and close clock" title="End and close clock"><img class="practice-clock-leaf" src="images/artwork/actualclockleaf.png" alt="" draggable="false"></button>
+                <img class="practice-session-tomato" src="images/clock/clockredtomatobackgorund.png" alt="" draggable="false">
+                <button id="practiceTimerClose" type="button" aria-label="End and close clock" title="End and close clock"><img class="practice-clock-leaf" src="images/clock/clockleafactual.png" alt="" draggable="false"></button>
                 <div class="practice-session-clock-face">
                     <svg viewBox="0 0 100 100" aria-hidden="true">
-                        <circle id="practiceTimerRing" cx="50" cy="50" r="53" fill="none" stroke="#B44F46" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" transform="rotate(-90 50 50)"/>
+                        <circle id="practiceTimerRing" cx="50" cy="50" r="53" fill="#F7E4AA" stroke="#B44F46" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" transform="rotate(-90 50 50)"/>
                     </svg>
                     <input id="practiceTimerRemaining" type="text" inputmode="decimal" value="10:00" aria-label="Timer duration, minutes and seconds" aria-describedby="practiceTimerAnnouncement" title="Enter as h:mm:ss (for example, 1:30:00), then press play" autocomplete="off" spellcheck="false">
                 </div>
@@ -396,34 +412,63 @@
                 <button id="defaultCategoryMenuButton" type="button" role="menuitemcheckbox" aria-checked="false">Default</button>
                 <button id="deleteCategoryMenuButton" type="button" role="menuitem">Delete</button>
             </div>
+            <dialog id="goalGiftPopup" aria-labelledby="goalGiftTitle">
+                <button id="closeGoalGift" type="button" aria-label="Close gift reveal">&times;</button>
+                <h2 id="goalGiftTitle">Your daily goal surprise</h2>
+                <div class="goal-gift-stage">
+                    <button id="openGoalGift" type="button" aria-label="Open your daily goal gift" hidden>
+                        <img src="images/website-only/reacheddailygoalpage/Gift.png" alt="" draggable="false">
+                        <span>Click to open!</span>
+                    </button>
+                    <img id="goalGiftGif" alt="" aria-hidden="true" hidden>
+                    <img id="goalFoodReward" class="goal-food-reward" alt="" hidden>
+                </div>
+                <p id="goalFoodAnnouncement" role="status" aria-live="polite"></p>
+                <div id="goalGiftFeedOptions" hidden>
+                    <p>Drag the food onto your dog's head to feed them!</p>
+                    <button id="feedGoalGift" type="button">Feed the dog</button>
+                </div>
+            </dialog>
             <dialog id="snackDetails" aria-labelledby="snackName" aria-describedby="snackBenefit">
                 <button id="snackClose" type="button" aria-label="Close snack details">&times;</button>
-                <img id="snackImage" alt="">
+                <div class="snack-detail-art"><img id="snackImage" alt=""></div>
                 <h2 id="snackName"></h2>
-                <h3>How to earn it</h3>
-                <p id="snackChallenge"></p>
-                <progress id="snackDetailProgress" max="1" value="0" aria-label="Challenge progress"></progress>
                 <p id="snackProgressText"></p>
                 <h3>A little goodness for your dog</h3>
                 <p id="snackBenefit"></p>
-                <button id="snackClaim" type="button" disabled>Keep studying to earn</button>
-                <p class="snack-repeat-note">Earn snacks by studying. Repeat the challenge for another treat!</p>
-                <p id="snackReaction" role="status" aria-live="polite"></p>
+                <button id="snackClaim" type="button" disabled>No food available</button>
+                <p class="snack-repeat-note">Earn food to reveal it forever. Drag an available snack onto your dog’s head, or give it here. Save it for later to grow your stash!</p>
+            </dialog>
+            <dialog id="cardImportDialog" aria-labelledby="cardImportTitle" aria-describedby="cardImportHelp">
+                <h2 id="cardImportTitle">Import flashcards</h2>
+                <p id="cardImportDestination"></p>
+                <p id="cardImportHelp">Choose a .txt file, up to 1 MB and 1,000 lines. Put one card on each line: <code>word=definition</code>. Pronunciation, sentence, and category start empty.</p>
+                <label for="cardImportFile">Text file</label>
+                <input id="cardImportFile" type="file" accept=".txt,text/plain">
+                <p id="cardImportStatus" role="status" aria-live="polite"></p>
+                <ul id="cardImportPreview" aria-label="Preview of the first five cards"></ul>
+                <div class="card-import-actions">
+                    <button id="cardImportCancel" type="button">Cancel</button>
+                    <button id="cardImportConfirm" type="button" disabled>Import cards</button>
+                </div>
             </dialog>
             <p id="recordOrderStatus" class="visually-hidden" role="status" aria-live="polite"></p>
             <script src="implementation/record-order.js?v=1"></script>
             <script src="implementation/snack-challenges.js?v=2"></script>
-            <script src="implementation/dog-fullness.js?v=7"></script>
+            <script src="implementation/dog-fullness.js?v=9"></script>
             <script src="implementation/set-goals.js?v=3"></script>
             <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
             <script src="implementation/supabase-client.js"></script>
             <script src="implementation/account-limits.js?v=2"></script>
             <script src="implementation/billing.js?v=11"></script>
-            <script src="implementation/storage.js?v=24"></script>
-            <script src="implementation/categories.js?v=3"></script>
+            <script src="implementation/storage.js?v=25"></script>
+            <script src="implementation/categories.js?v=5"></script>
             <script src="implementation/practice-timer.js?v=37"></script>
             <script src="implementation/spaced-navigation.js?v=1"></script>
-            <script src="implementation/script.js?v=202"></script>
+            <script src="implementation/goal-lesson.js?v=1"></script>
+            <script src="implementation/collection-filter.js?v=4"></script>
+            <script src="implementation/text-card-import.js?v=1"></script>
+            <script src="implementation/script.js?v=215"></script>
             <script src="implementation/goal-filter.js?v=3"></script>
             <script src="implementation/ad-placement-preview.js?v=1"></script>
             <script>

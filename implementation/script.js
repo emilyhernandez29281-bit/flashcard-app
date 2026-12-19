@@ -39,6 +39,8 @@ const cardSentenceInput = document.getElementById("cardSentence");
 const cardSettingsButton = document.getElementById("cardSettingsButton");
 const createCardSubmitButton = document.getElementById("createCardSubmitButton");
 const cardSettingsPanel = document.getElementById("cardSettingsPanel");
+const cardNotesButton = document.getElementById("cardNotesButton");
+const cardNotesPanel = document.getElementById("cardNotesPanel");
 const showPronunciationSetting = document.getElementById("showPronunciationSetting");
 const showSentenceSetting = document.getElementById("showSentenceSetting");
 const showCategorySetting = document.getElementById("showCategorySetting");
@@ -71,6 +73,7 @@ const errorMessage = document.getElementById("errorMessage");
 const deletedContainer = document.getElementById("deletedContainer");
 const searchBar = document.getElementById("searchBar");
 const successMessage = document.getElementById("successMessage");
+const viewCreatedCards = document.getElementById("viewCreatedCards");
 const ketchupMeterContainer = document.getElementById("ketchupMeterContainer");
 const setsScreen = document.getElementById("setsScreen");
 const setsContainer = document.getElementById("setsContainer");
@@ -81,6 +84,38 @@ const confirmDeleteBtn = document.getElementById("confirmDeleteBtn");
 const cancelDeleteBtn = document.getElementById("cancelDeleteBtn");
 const mainBoard=document.getElementById("mainBoard");
 const redBoard=document.getElementById("redBoard");
+// Measure against the artwork so the drawers follow the scaled phone scene.
+function positionPracticeSettings() {
+    const panel = scrollcards.querySelector(".practice-settings-panel:not([hidden])");
+    if (!panel) return;
+    const parent = panel.offsetParent;
+    if (!parent) return;
+    const board = redBoard.getBoundingClientRect();
+    const origin = parent.getBoundingClientRect();
+    const scale = origin.width / parent.offsetWidth;
+    if (!scale || !board.width) return;
+    panel.style.left = `${(board.left - origin.left) / scale}px`;
+    panel.style.top = `${(board.top - origin.top) / scale + 12}px`;
+    panel.style.width = `${board.width / scale}px`;
+    panel.style.setProperty("--practice-board-height", `${board.height / scale}px`);
+}
+// Settings can stay open when a mode replaces the current card's markup.
+new MutationObserver(positionPracticeSettings).observe(scrollcards, {
+    childList:true, subtree:true, attributes:true, attributeFilter:["hidden"]
+});
+window.addEventListener("resize", positionPracticeSettings);
+redBoard.addEventListener("load", positionPracticeSettings);
+scrollcards.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    const panel = scrollcards.querySelector(".practice-settings-panel:not([hidden])");
+    if (!panel) return;
+    event.preventDefault();
+    panel.hidden = true;
+    const button = scrollcards.querySelector(".settings-btn");
+    button?.setAttribute("aria-expanded", "false");
+    button?.focus({preventScroll:true});
+});
+
 // Keep both popups anchored to the illustrated panel, including when the
 // collection screen temporarily hides the board.
 document.body.appendChild(deletePopup);
@@ -163,6 +198,280 @@ const tableViewBtn = document.getElementById("tableViewBtn");
 const calendarViewBtn = document.getElementById("calendarViewBtn");
 const goalAchievement = document.getElementById("goalAchievement");
 const achievementGif = document.getElementById("achievementGif");
+const goalGiftGif = document.getElementById("goalGiftGif");
+const goalGiftPopup = document.getElementById("goalGiftPopup");
+document.body.appendChild(goalGiftPopup);
+const openGoalGiftButton = document.getElementById("openGoalGift");
+const closeGoalPreviewButton = document.getElementById("closeGoalPreview");
+const goalAchievementParent = goalAchievement.parentElement;
+let goalPreviewActive = false;
+const goalFoodReward = document.getElementById("goalFoodReward");
+const goalFoodAnnouncement = document.getElementById("goalFoodAnnouncement");
+const goalGiftFeedOptions = document.getElementById("goalGiftFeedOptions");
+let goalGiftTimer;
+let goalGiftToken = 0;
+let goalFoodDrag = null;
+let goalGiftFoodName = "";
+let goalGiftAwarded = false;
+
+function positionGoalGiftPopup() {
+    if (!goalGiftPopup.open) return;
+    const head = dogHead.getBoundingClientRect();
+    const popup = goalGiftPopup.getBoundingClientRect();
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = window.innerHeight;
+    const centerX = (viewportWidth - popup.width) / 2;
+    const centerY = (viewportHeight - popup.height) / 2;
+    const positions = [
+        {x:centerX, y:centerY},
+        {x:head.left - popup.width - 12, y:centerY},
+        {x:head.right + 12, y:centerY},
+        {x:centerX, y:head.bottom + 12},
+        {x:centerX, y:head.top - popup.height - 12}
+    ];
+    // Choose the least overlap with the dog while keeping the popup on screen.
+    let bestPosition;
+    let smallestOverlap = Infinity;
+    for (const position of positions) {
+        const x = Math.max(16, Math.min(position.x, viewportWidth - popup.width - 16));
+        const y = Math.max(16, Math.min(position.y, viewportHeight - popup.height - 16));
+        const overlap = Math.max(0, Math.min(x + popup.width, head.right) - Math.max(x, head.left))
+            * Math.max(0, Math.min(y + popup.height, head.bottom) - Math.max(y, head.top));
+        if (overlap < smallestOverlap) {
+            bestPosition = {x, y};
+            smallestOverlap = overlap;
+        }
+        if (overlap === 0) break;
+    }
+    goalGiftPopup.style.left = `${bestPosition.x}px`;
+    goalGiftPopup.style.top = `${bestPosition.y}px`;
+}
+window.addEventListener("resize", positionGoalGiftPopup);
+
+function playGoalCelebration() {
+    resetGoalFoodReveal();
+    renderDogFullness();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        revealGoalFood();
+        return;
+    }
+    const token = goalGiftToken;
+    const showGift = () => {
+        if (token === goalGiftToken) revealGoalFood();
+    };
+    achievementGif.onload = () => {
+        if (token !== goalGiftToken) return;
+        clearTimeout(goalGiftTimer);
+        achievementGif.hidden = false;
+        // The raining-tomatoes celebration has twenty 100 ms frames.
+        goalGiftTimer = setTimeout(showGift, 2000);
+    };
+    achievementGif.onerror = showGift;
+    goalGiftTimer = setTimeout(showGift, 10000);
+    achievementGif.src = `images/website-only/reacheddailygoalpage/rainingtomatoes.gif?play=${Date.now()}`;
+}
+
+function revealGoalFood() {
+    const tomatoRainHidden = achievementGif.hidden;
+    resetGoalFoodReveal();
+    achievementGif.hidden = tomatoRainHidden;
+    goalAchievement.classList.add("gift-reveal");
+    const products = [...document.querySelectorAll("#vendingProducts .vending-product")];
+    const product = products[Math.floor(Math.random() * products.length)];
+    if (!product) return;
+    const name = product.dataset.name;
+    goalGiftFoodName = name;
+    goalFoodReward.src = product.querySelector("img").getAttribute("src");
+    goalFoodReward.alt = name;
+    openGoalGiftButton.hidden = false;
+    // A nonmodal dialog keeps the dog's head available as a drop target.
+    goalGiftPopup.show();
+    positionGoalGiftPopup();
+    openGoalGiftButton.focus();
+}
+
+function openGoalGift() {
+    if (!goalGiftPopup.open || openGoalGiftButton.hidden || openGoalGiftButton.disabled) return;
+    openGoalGiftButton.disabled = true;
+    const token = goalGiftToken;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        playGoalGiftReveal(token);
+        return;
+    }
+    openGoalGiftButton.classList.add("is-shaking");
+    goalGiftTimer = setTimeout(() => {
+        if (token === goalGiftToken) playGoalGiftReveal(token);
+    }, 650);
+}
+
+function playGoalGiftReveal(token) {
+    clearTimeout(goalGiftTimer);
+    openGoalGiftButton.classList.remove("is-shaking");
+    const hideClosedGift = () => {
+        openGoalGiftButton.hidden = true;
+        document.getElementById("closeGoalGift").focus();
+    };
+
+    const finish = () => {
+        if (token !== goalGiftToken) return;
+        recordGoalGiftReward();
+        clearTimeout(goalGiftTimer);
+        // This GIF plays once and holds its open-box frame after the last frame.
+        goalGiftGif.onload = null;
+        goalGiftGif.onerror = null;
+        hideClosedGift();
+        goalFoodReward.hidden = false;
+        goalFoodReward.classList.add("is-revealed");
+        goalFoodAnnouncement.textContent = `${goalFoodReward.alt.replace(/\b\w/g, letter => letter.toUpperCase())}!`;
+        goalGiftFeedOptions.hidden = false;
+        positionGoalGiftPopup();
+    };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        finish();
+        return;
+    }
+    goalGiftGif.onload = () => {
+        if (token !== goalGiftToken) return;
+        recordGoalGiftReward();
+        clearTimeout(goalGiftTimer);
+        hideClosedGift();
+        goalGiftGif.hidden = false;
+        goalFoodReward.hidden = false;
+        // Nine 170 ms frames open the box. Start the food fade as the lid lifts.
+        goalFoodReward.classList.add("is-opening");
+        goalGiftTimer = setTimeout(finish, 1530);
+    };
+    goalGiftGif.onerror = finish;
+    goalGiftTimer = setTimeout(finish, 10000);
+    goalGiftGif.src = `images/shared/Gift_reveal.gif?play=${Date.now()}`;
+}
+
+function recordGoalGiftReward() {
+    if (goalPreviewActive || goalGiftAwarded || !goalGiftFoodName) return;
+    goalGiftAwarded = true;
+    SnackChallenges.earnGift(snackChallenges, goalGiftFoodName);
+    saveAppData();
+}
+
+function resetGoalFoodReveal() {
+    cancelGoalFoodDrag();
+    goalGiftFoodName = "";
+    goalGiftAwarded = false;
+    goalGiftFeedOptions.hidden = true;
+    goalGiftToken++;
+    clearTimeout(goalGiftTimer);
+    goalAchievement.classList.remove("gift-reveal");
+    achievementGif.onload = null;
+    achievementGif.onerror = null;
+    achievementGif.hidden = true;
+    goalGiftGif.onload = null;
+    goalGiftGif.onerror = null;
+    goalGiftGif.hidden = true;
+    openGoalGiftButton.hidden = true;
+    openGoalGiftButton.disabled = false;
+    openGoalGiftButton.classList.remove("is-shaking");
+    if (goalGiftPopup.open) goalGiftPopup.close();
+    goalFoodReward.hidden = true;
+    goalFoodReward.classList.remove("is-opening", "is-revealed");
+    goalFoodAnnouncement.textContent = "";
+}
+
+function closeGoalGiftPopup() {
+    resetGoalFoodReveal();
+    achievementGif.hidden = goalAchievement.hidden;
+}
+
+document.getElementById("closeGoalGift").addEventListener("click", closeGoalGiftPopup);
+openGoalGiftButton.addEventListener("click", openGoalGift);
+document.getElementById("feedGoalGift").addEventListener("click", feedGoalGift);
+
+function feedGoalGift() {
+    if (!goalGiftPopup.open || goalGiftFeedOptions.hidden || dogEatingAnimation) return false;
+    if (!goalPreviewActive && !SnackChallenges.consume(snackChallenges, goalGiftFoodName)) return false;
+    cancelGoalFoodDrag();
+    goalGiftFeedOptions.hidden = true;
+    goalFoodReward.hidden = true;
+    if (!goalPreviewActive) {
+        rewardDogFullness("snack");
+        saveAppData();
+    }
+    playDogEating();
+    goalFoodAnnouncement.textContent = "Yum! Your dog enjoyed the gift!";
+    positionGoalGiftPopup();
+    return true;
+}
+
+function cancelGoalFoodDrag() {
+    if (!goalFoodDrag) return;
+    const {id, ghost} = goalFoodDrag;
+    goalFoodDrag = null;
+    ghost?.remove();
+    dogHead.classList.remove("snack-drop-target");
+    if (goalFoodReward.hasPointerCapture(id)) goalFoodReward.releasePointerCapture(id);
+}
+
+goalFoodReward.addEventListener("dragstart", event => event.preventDefault());
+goalFoodReward.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || goalGiftFeedOptions.hidden || dogEatingAnimation || goalFoodDrag) return;
+    goalFoodDrag = {id:event.pointerId, x:event.clientX, y:event.clientY, ghost:null};
+    goalFoodReward.setPointerCapture(event.pointerId);
+});
+goalFoodReward.addEventListener("pointermove", event => {
+    if (!goalFoodDrag || goalFoodDrag.id !== event.pointerId) return;
+    if (!goalFoodDrag.ghost) {
+        if (Math.hypot(event.clientX - goalFoodDrag.x, event.clientY - goalFoodDrag.y) < 8) return;
+        const ghost = goalFoodReward.cloneNode(false);
+        ghost.removeAttribute("id");
+        ghost.className = "snack-drag-ghost";
+        ghost.alt = "";
+        ghost.setAttribute("aria-hidden", "true");
+        document.body.appendChild(ghost);
+        goalFoodDrag.ghost = ghost;
+    }
+    goalFoodDrag.ghost.style.left = `${event.clientX}px`;
+    goalFoodDrag.ghost.style.top = `${event.clientY}px`;
+    dogHead.classList.toggle("snack-drop-target", isOverDogHead(event));
+});
+goalFoodReward.addEventListener("pointerup", event => {
+    if (!goalFoodDrag || goalFoodDrag.id !== event.pointerId) return;
+    const droppedOnDog = goalFoodDrag.ghost && isOverDogHead(event);
+    cancelGoalFoodDrag();
+    if (droppedOnDog) feedGoalGift();
+});
+goalFoodReward.addEventListener("pointercancel", cancelGoalFoodDrag);
+goalFoodReward.addEventListener("lostpointercapture", cancelGoalFoodDrag);
+goalGiftPopup.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeGoalGiftPopup();
+});
+
+function previewDailyGoalAchievement() {
+    if (achievementPlaying || goalPreviewActive) return;
+    goalPreviewActive = true;
+    document.body.appendChild(goalAchievement);
+    goalAchievement.classList.add("is-preview");
+    closeGoalPreviewButton.hidden = false;
+    goalAchievement.hidden = false;
+    closeGoalPreviewButton.focus();
+    playGoalCelebration();
+}
+
+function closeDailyGoalPreview() {
+    if (!goalPreviewActive) return;
+    resetGoalFoodReveal();
+    goalPreviewActive = false;
+    goalAchievement.hidden = true;
+    closeGoalPreviewButton.hidden = true;
+    goalAchievement.classList.remove("is-preview");
+    goalAchievementParent.appendChild(goalAchievement);
+}
+
+closeGoalPreviewButton.addEventListener("click", closeDailyGoalPreview);
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (goalGiftPopup.open) closeGoalGiftPopup();
+    else if (goalPreviewActive) closeDailyGoalPreview();
+});
 const masteredAnimation = document.getElementById("masteredAnimation");
 const masteredGif = document.getElementById("masteredGif");
 // Keep the celebration above the practice card's separate stacking context.
@@ -230,6 +539,8 @@ let currentLanguage=null;
 let currentSet = null;
 let creationSaving = false;
 let collectionView = "grid";
+const recentlyCreatedCardIds = new Set();
+let highlightedCollectionCardIds = new Set();
 let collectionCalendarMonth = null;
 let collectionCalendarYear = null;
 let collectionCalendarShowingMonths = true;
@@ -360,8 +671,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function renderDogHungerMood(level, enteringPractice = false) {
-    // Share the menu mood when entering practice; subsequent practice poses keep their own feedback.
-    if (document.body.classList.contains("auth-locked") || (!enteringPractice && options.classList.contains("hidden"))) return;
+    // Study feedback keeps its own poses; achievements share the dog's current hunger mood.
+    if (document.body.classList.contains("auth-locked")
+        || (!enteringPractice && options.classList.contains("hidden") && goalAchievement.hidden)) return;
     const mood = DogFullness.mood(level, dogFullness.happyMood);
     dogHead.src = mood.src;
     dogLegs.src = dogFrames[0].legs;
@@ -381,7 +693,7 @@ function renderDogHungerMood(level, enteringPractice = false) {
 
 function renderDogFullness() {
     const meter = document.getElementById("dogFullness");
-    const level = dogMoodPreviewLevel ?? DogFullness.level(dogFullness);
+    const level = DogFullness.displayLevel(dogMoodPreviewLevel ?? DogFullness.level(dogFullness));
     meter.setAttribute("aria-valuenow", String(Math.round(level)));
     const hearts = meter.querySelectorAll(".dog-heart-fill");
     meter.setAttribute("aria-valuetext", `${(level / 100 * hearts.length).toFixed(1)} of ${hearts.length} hearts full`);
@@ -453,7 +765,7 @@ document.getElementById("goalPopupForm").addEventListener("submit", event => {
     dailyGoalReached = false;
     saveSession();
     goalPopup.close();
-    if (filterChanged) restartFilteredPractice();
+    if (filterChanged || globalThis.goalLessonSession?.active) restartFilteredPractice();
     updateMeter();
 });
 goalPopupInput.addEventListener("input", () => { goalPopupError.textContent = ""; });
@@ -643,6 +955,16 @@ function toggleCategoryValue(value, name) {
     return {value:categoryValue(selected)};
 }
 
+function prioritizeSelectedCategories(menu, value) {
+    const options = new Map([...menu.querySelectorAll("button")]
+        .map(option => [option.dataset.category, option]));
+    const orderedCategories = [...new Set([...categoryList(value), ...categories, ""])];
+    orderedCategories.forEach(name => {
+        const option = options.get(name);
+        if (option) menu.appendChild(option);
+    });
+}
+
 if (!Array.isArray(languages)) {
     languages = [];
 }
@@ -664,6 +986,7 @@ const savedMasterFilter = normalizeCategory(loadedData.settings?.masterFilterVal
 masterFilter.value = ["all", ...categories, "mastered", "unmastered"].includes(savedMasterFilter)
     ? savedMasterFilter
     : "all";
+globalThis.collectionMasterFilter?.setValues(loadedData.settings?.masterFilterValues || [masterFilter.value]);
 saveCards(); // save cards with consistent IDs
 
 masterFilter.classList.add("hidden-Filter");
@@ -687,6 +1010,7 @@ function getAppData(){
             vendingTomatoes,
             snackChallenges,
             masterFilterValue: masterFilter.value,
+            masterFilterValues: globalThis.collectionMasterFilter?.values() || [masterFilter.value],
             goalCompletionDates,
             showPronunciationField,
             showSentenceField,
@@ -760,6 +1084,7 @@ function applyAppData(data){
     masterFilter.value = ["all", ...categories, "mastered", "unmastered"].includes(savedMasterFilter)
         ? savedMasterFilter
         : "all";
+    globalThis.collectionMasterFilter?.setValues(data.settings?.masterFilterValues || [masterFilter.value]);
     currentLanguage = null;
     currentSet = null;
     renderlanguagebtns();
@@ -1113,6 +1438,8 @@ ketchupMeterContainer.classList.add("hidden-meter");
 })
 
 createcard.addEventListener("click",()=> {
+recentlyCreatedCardIds.clear();
+successMessage.classList.add("success-message-hidden");
 applyCardFieldSettings();
 closeCardSettings();
 options.classList.add("hidden");
@@ -1155,6 +1482,7 @@ backbtn2.addEventListener("click",()=>{
 })
 
 backbtn4.addEventListener("click",()=>{
+    globalThis.goalLessonSession?.stop();
     hideMasteredAnimation();
     hideGoalAchievement();
     if (scrollcards.classList.contains("spaced-repetition-mode") && scrollcards.querySelector(".spaced-panel")) {
@@ -1176,6 +1504,8 @@ backbtn4.addEventListener("click",()=>{
 })
 
 backbtn3.addEventListener("click",()=>{
+    highlightedCollectionCardIds.clear();
+    notesContainer.querySelectorAll(".newly-created-card").forEach(card => card.classList.remove("newly-created-card"));
     options.classList.remove("hidden");
     mainBoard.classList.remove("hide-board");
     backbtn3.classList.add("back-button3");
@@ -1190,7 +1520,8 @@ backbtn3.addEventListener("click",()=>{
     leafOnRedBoard.classList.remove("hidden");
 })
 
-collection.addEventListener("click",()=>{
+function openCollection(createdCardIds = []) {
+    highlightedCollectionCardIds = new Set(createdCardIds);
     collectionView = "grid";
     masterFilter.value = "all";
     searchBar.value = "";
@@ -1208,8 +1539,19 @@ collection.addEventListener("click",()=>{
     collectionViewToggle.hidden = false;
     mainBoard.classList.add("hide-board");
     leafOnRedBoard.classList.add("hidden");
+    notesContainer.scrollTop = 0;
+    notesContainer.scrollLeft = 0;
 
-})
+}
+
+collection.addEventListener("click", () => openCollection());
+viewCreatedCards?.addEventListener("click", () => {
+    if (!recentlyCreatedCardIds.size) return;
+    userInputscreen.classList.add("hidden2");
+    backbtn2.classList.add("back-button2");
+    openCollection(recentlyCreatedCardIds);
+    notesContainer.querySelector(".newly-created-card .note-card-flip")?.focus({ preventScroll:true });
+});
 gridViewBtn.addEventListener("click", () => {
     collectionView = "grid";
     gridViewBtn.classList.add("active-view");
@@ -1317,12 +1659,22 @@ function showNoStudyCards() {
 }
 
 function recordStudyAnswer() {
+    const lesson = globalThis.goalLessonSession;
+    if (lesson?.active) {
+        const exercise = lesson.current;
+        if (!exercise || exercise.counted) return;
+        revealGoalLessonCard();
+        exercise.counted = true;
+        recordSetGoalActivity("study", exercise.card);
+        saveSession();
+        updateMeter();
+        return;
+    }
     if (sessionGoalMode === "study") sessionProgress += 1;
     tomatoes += 1;
     lastStudiedAt = Date.now();
     rewardDogFullness("review");
     recordSetGoalActivity("study");
-    globalThis.SnackChallenges?.recordReview(snackChallenges, getLocalDateKey(new Date()));
     saveSession();
     updateMeter();
 }
@@ -1525,7 +1877,7 @@ function renderQuizQuestion() {
     back.dataset.quizBack = "";
     back.setAttribute("aria-label", "Previous question");
     back.innerHTML = '<img src="images/website-only/spoon.png" alt="">';
-    back.disabled = quizState.index === 0;
+    back.disabled = quizState.index === 0 || !!globalThis.goalLessonSession?.active;
     const next = document.createElement("button");
     next.type = "button";
     next.className = "quiz-nav-btn quiz-next-btn";
@@ -1703,13 +2055,14 @@ function renderSpacedRepetitionCard(revealed = false) {
 
 function createSpacedSessionProgress() {
     const progress = document.createElement("div");
-    const total = spacedRepetitionSessionTotal;
-    const reviewed = Math.max(0, Math.min(total, total - spacedRepetitionQueue.length));
+    const lesson = globalThis.goalLessonSession?.active ? globalThis.goalLessonSession : null;
+    const total = lesson ? lesson.exercises.length : spacedRepetitionSessionTotal;
+    const reviewed = lesson ? lesson.results.length : Math.max(0, Math.min(total, total - spacedRepetitionQueue.length));
     const percent = total ? reviewed / total * 100 : 0;
     progress.className = "quiz-progress spaced-progress";
     const label = document.createElement("span");
     label.className = "study-mode-progress";
-    label.textContent = `${spacedRepetitionQueue.length} due`;
+    label.textContent = lesson ? `${lesson.index + 1} / ${total}` : `${spacedRepetitionQueue.length} due`;
     const labelEdge = `calc(${percent}% + ${2.5 - percent / 100 * 5}px)`;
     label.style.backgroundImage = `linear-gradient(to right, #F7E4AA ${labelEdge}, #DB6B5C ${labelEdge})`;
     const track = document.createElement("span");
@@ -1773,6 +2126,7 @@ function toggleSpacedMastery(button) {
         if (index < 0 || card.status !== "mastered") return;
         spacedRepetitionQueue.splice(index, 1);
         globalThis.spacedReviewNavigation?.complete("mastered");
+        if (globalThis.goalLessonSession?.active) { advanceGoalLesson({mastered:true}); return; }
         renderSpacedRepetitionCard();
     });
 }
@@ -1801,6 +2155,7 @@ function beginSpacedReview(newOnly = false) {
 }
 
 function restartFilteredPractice() {
+    if (globalThis.goalLessonSession?.active) { startGoalLesson(); return; }
     if (scrollcards.classList.contains("quiz-mode")) startQuizSession({preserveSessionMode:["scrollcards", "spaced-repetition"].includes(globalThis.practiceSessionMode)});
     else if (scrollcards.classList.contains("spaced-repetition-mode")) startSpacedRepetitionSession();
     else startPracticeSession();
@@ -1813,6 +2168,7 @@ function beginPracticeMode(mode) {
         showOptionsPage();
         return;
     }
+    globalThis.goalLessonSession?.stop();
     globalThis.practiceSessionMode = mode;
     globalThis.practiceQuizOverride = null;
     globalThis.practiceRevealOverride = null;
@@ -1831,9 +2187,100 @@ function beginPracticeMode(mode) {
     globalThis.practiceTimer?.start();
 }
 
-startpractice.addEventListener("click", () => {
-    beginPracticeMode("scrollcards");
-});
+function startGoalLesson() {
+    if (!currentLanguage || !currentSet) return;
+    if (!hasProStudyModes()) { beginPracticeMode("scrollcards"); return; }
+    globalThis.goalLessonSession?.stop();
+    const goal = SetGoals.progress(setGoals, currentSet, sessionGoal, sessionGoalMode);
+    let availableCards = studyCardsInCurrentSet();
+    if (!availableCards.length && (globalThis.practiceCardFilter || "all") === "unmastered") {
+        availableCards = cardsInCurrentSet();
+        if (availableCards.length) {
+            globalThis.practiceCardFilter = "all";
+            showLimitMessage("All cards are mastered, so this lesson reviews the whole set.");
+        }
+    }
+    if (!availableCards.length) {
+        openStudyArea(true);
+        showNoStudyCards();
+        return;
+    }
+    const target = Math.min(200, Math.max(1, goal.achieved ? goal.target : goal.target - goal.count));
+    globalThis.goalLessonSession = new GoalLesson.Session(GoalLesson.plan(availableCards, spacedRepetitionSchedule, target));
+    globalThis.practiceTimer?.prepare({visible:practiceShowTimer});
+    renderGoalLessonExercise();
+    updateMeter();
+    globalThis.practiceTimer?.start();
+}
+
+function renderGoalLessonExercise() {
+    const lesson = globalThis.goalLessonSession;
+    if (!lesson?.active || achievementPlaying) return;
+    const exercise = lesson.current;
+    if (!exercise) {
+        lesson.stop();
+        openStudyArea(false);
+        showNoStudyCards();
+        scrollcards.insertAdjacentHTML("beforeend", practiceSettingsMarkup());
+        globalThis.practiceTimer?.stop();
+        return;
+    }
+    globalThis.practiceSessionMode = "scrollcards";
+    globalThis.practiceQuizOverride = null;
+    globalThis.practiceSpacedOverride = null;
+    globalThis.practiceRevealOverride = exercise.mode === "spaced" ? "spaced-repetition"
+        : exercise.mode === "reveal" ? null : exercise.mode;
+    practiceTypingEnabled = exercise.mode === "typing";
+    quizMasteryPending = null;
+    spacedMasteryPending = null;
+    if (exercise.mode === "spaced") {
+        openStudyArea(false, "spaced-repetition-mode");
+        spacedRepetitionQueue = [exercise.card];
+        spacedRepetitionSessionTotal = 1;
+        globalThis.spacedReviewNavigation = new SpacedReviewNavigation(spacedRepetitionQueue);
+        globalThis.spacedReviewNavigation.current.revealed = !!exercise.revealed;
+        renderSpacedRepetitionCard();
+    } else if (exercise.mode === "quiz") {
+        openStudyArea(false, "quiz-mode");
+        quizState = {
+            queue:lesson.exercises.map(item => item.card), index:lesson.index, score:0,
+            results:lesson.exercises.map((item, index) => index < lesson.index ? {} : undefined), choices:[]
+        };
+        renderQuizQuestion();
+    } else {
+        openStudyArea(true);
+        studyQueue = [exercise.card.id];
+        historyIndex = 0;
+        practiceHistory = [exercise.card.id];
+        practiceHistoryIndex = 0;
+        countCurrentPracticeReveal = !exercise.counted;
+        renderstudyCards(exercise.card.id);
+        scrollcards.querySelector(".practice-typing-input")?.focus({preventScroll:true});
+    }
+    updateMeter();
+}
+
+function revealGoalLessonCard() {
+    const lesson = globalThis.goalLessonSession;
+    if (!lesson?.active || !lesson.reveal()) return;
+    tomatoes += 1;
+    lastStudiedAt = Date.now();
+    rewardDogFullness("review");
+    saveSession();
+}
+
+function advanceGoalLesson(result = {}) {
+    const lesson = globalThis.goalLessonSession;
+    if (!lesson?.active || !lesson.current) return;
+    if (!lesson.current.revealed) lesson.skip();
+    else {
+        if (!lesson.current.counted) recordStudyAnswer();
+        lesson.complete(result);
+    }
+    if (!achievementPlaying) renderGoalLessonExercise();
+}
+
+startpractice.addEventListener("click", startGoalLesson);
 
 scrollcards.addEventListener("click", event => {
     const spacedMaster = event.target.closest("[data-spaced-master]");
@@ -1876,6 +2323,7 @@ scrollcards.addEventListener("click", event => {
             // Rebuild choices so this word is also removed from distractor answers.
             quizState.choices = [];
             spacedRepetitionQueue = spacedRepetitionQueue.filter(item => item.id !== card.id);
+            if (globalThis.goalLessonSession?.active) { advanceGoalLesson({mastered:true}); return; }
             renderQuizQuestion();
         });
         return;
@@ -1901,6 +2349,10 @@ scrollcards.addEventListener("click", event => {
 
     if (event.target.closest("[data-quiz-next]")) {
         if (!quizState?.results[quizState.index]) return;
+        if (globalThis.goalLessonSession?.active) {
+            advanceGoalLesson({correct:quizState.results[quizState.index].correct});
+            return;
+        }
         quizState.index += 1;
         renderQuizQuestion();
         updateDog();
@@ -1908,6 +2360,7 @@ scrollcards.addEventListener("click", event => {
     }
 
     if (event.target.closest("[data-quiz-back]")) {
+        if (globalThis.goalLessonSession?.active) return;
         if (!quizState || quizState.index === 0) return;
         quizState.index -= 1;
         renderQuizQuestion();
@@ -1926,6 +2379,7 @@ scrollcards.addEventListener("click", event => {
         event.target.closest("[data-spaced-reveal]").hidden = true;
         scrollcards.querySelector(".spaced-ratings").hidden = false;
         if (globalThis.spacedReviewNavigation?.current) globalThis.spacedReviewNavigation.current.revealed = true;
+        if (globalThis.goalLessonSession?.active) revealGoalLessonCard();
         fitSpacedRepetitionCard();
         return;
     }
@@ -1935,6 +2389,7 @@ scrollcards.addEventListener("click", event => {
         if (masteryPlaying || achievementPlaying || ratingButton.disabled) return;
         const review = globalThis.spacedReviewNavigation?.current;
         if (review?.reviewed) return;
+        if (globalThis.goalLessonSession?.active && !review?.revealed) return;
         const card = review?.card || spacedRepetitionQueue[0];
         const index = spacedRepetitionQueue.findIndex(item => item.id === card.id);
         if (index < 0) return;
@@ -1948,6 +2403,10 @@ scrollcards.addEventListener("click", event => {
         spacedRepetitionSchedule[card.id] = { intervalDays, dueAt:Date.now() + delay };
         globalThis.spacedReviewNavigation?.complete(rating);
         recordStudyAnswer();
+        if (globalThis.goalLessonSession?.active) {
+            advanceGoalLesson({rating});
+            return;
+        }
         renderSpacedRepetitionCard();
     }
 });
@@ -2024,7 +2483,11 @@ function deleteCategory(name) {
         if (card.setId === currentSet) card.category = categoryValue(categoryList(card.category).filter(category => category !== name));
     });
     cardCategory.value = categoryValue(categoryList(cardCategory.value).filter(category => category !== name));
-    if (masterFilter.value === name) masterFilter.value = "all";
+    if (masterFilter.multiple) {
+        for (const option of masterFilter.options) {
+            if (option.value === name) option.selected = false;
+        }
+    } else if (masterFilter.value === name) masterFilter.value = "all";
     if (globalThis.practiceCardFilter === name) globalThis.practiceCardFilter = "all";
     renderCategoryControls();
     saveCards();
@@ -2052,7 +2515,11 @@ async function editCategory(name) {
         if (card.setId === currentSet) card.category = categoryValue(categoryList(card.category).map(category => category === name ? renamed : category));
     });
     cardCategory.value = categoryValue(categoryList(cardCategory.value).map(category => category === name ? renamed : category));
-    if (masterFilter.value === name) masterFilter.value = renamed;
+    if (masterFilter.multiple) {
+        for (const option of masterFilter.options) {
+            if (option.value === name) option.value = renamed;
+        }
+    } else if (masterFilter.value === name) masterFilter.value = renamed;
     if (goalPopupFilter.value === name) goalPopupFilter.value = renamed;
     if (globalThis.practiceCardFilter === name) globalThis.practiceCardFilter = renamed;
     renderCategoryControls();
@@ -2433,6 +2900,9 @@ function renderCategoryControls() {
 function renderCategoryFilters() {
     [[masterFilter, ["all", "mastered", "unmastered"]], [goalPopupFilter, ["all", "mastered", "unmastered"]]].forEach(([select, statuses]) => {
         const selected = select.value;
+        const selections = select.multiple
+            ? Array.from(select.selectedOptions, option => option.value).filter(value => value !== "all")
+            : [];
         select.replaceChildren();
         [...statuses, ...categories].forEach(name => {
             const option = document.createElement("option");
@@ -2443,7 +2913,14 @@ function renderCategoryFilters() {
             select.appendChild(option);
         });
         select.value = [...statuses, ...categories].includes(selected) ? selected : "all";
+        if (select.multiple) {
+            const valid = selections.filter(value => [...statuses, ...categories].includes(value));
+            for (const option of select.options) {
+                option.selected = valid.length ? valid.includes(option.value) : option.value === "all";
+            }
+        }
     });
+    globalThis.collectionMasterFilter?.sync();
 }
 
 async function createCategoryFromPlus() {
@@ -2501,8 +2978,6 @@ function applyCardFieldSettings() {
     categoryButtonsContainer.hidden = !showCategoryField;
     categoryButtonsContainer.classList.toggle("optional-card-field", !showCategoryField);
 
-    if (!showPronunciationField) cardPronunciationInput.value = "";
-    if (!showSentenceField) cardSentenceInput.value = "";
     if (!showCategoryField) {
         cardCategory.value = "";
         categoryButtons.forEach((button) => {
@@ -2516,16 +2991,46 @@ function applyCardFieldSettings() {
 function closeCardSettings() {
     cardSettingsPanel.hidden = true;
     cardSettingsButton.setAttribute("aria-expanded", "false");
+    cardNotesPanel.hidden = true;
+    cardNotesButton.setAttribute("aria-expanded", "false");
 }
+
+function positionCardSettings() {
+    if (cardSettingsPanel.hidden) return;
+    const parent = cardSettingsPanel.offsetParent;
+    if (!parent) return;
+    const board = redBoard.getBoundingClientRect();
+    const origin = parent.getBoundingClientRect();
+    const scale = origin.width / parent.offsetWidth;
+    if (!scale || !board.width) return;
+    const settingSize = board.height / scale * .205;
+    cardSettingsPanel.style.setProperty("--card-setting-size", `${settingSize}px`);
+    cardSettingsPanel.style.setProperty("--card-board-height", `${board.height / scale}px`);
+    cardSettingsPanel.style.left = `${(board.left + board.width * .9675 - origin.left) / scale - settingSize / 7 + 3}px`;
+    cardSettingsPanel.style.top = `${(board.top + board.height * .07 - origin.top) / scale}px`;
+}
+window.addEventListener("resize", positionCardSettings);
+redBoard.addEventListener("load", positionCardSettings);
 
 cardSettingsButton.addEventListener("click", (event) => {
     event.stopPropagation();
     const willOpen = cardSettingsPanel.hidden;
+    if (!willOpen) {
+        closeCardSettings();
+        return;
+    }
     cardSettingsPanel.hidden = !willOpen;
+    cardSettingsPanel.classList.toggle("is-opening", willOpen);
     cardSettingsButton.setAttribute("aria-expanded", String(willOpen));
+    if (willOpen) positionCardSettings();
 });
 
 cardSettingsPanel.addEventListener("click", (event) => event.stopPropagation());
+cardNotesButton.addEventListener("click", () => {
+    const willOpen = cardNotesPanel.hidden;
+    cardNotesPanel.hidden = !willOpen;
+    cardNotesButton.setAttribute("aria-expanded", String(willOpen));
+});
 
 showPronunciationSetting.addEventListener("change", () => {
     showPronunciationField = showPronunciationSetting.checked;
@@ -2548,12 +3053,144 @@ showCategorySetting.addEventListener("change", () => {
 document.addEventListener("click", closeCardSettings);
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !cardSettingsPanel.hidden) {
+        if (!cardNotesPanel.hidden) {
+            cardNotesPanel.hidden = true;
+            cardNotesButton.setAttribute("aria-expanded", "false");
+            cardNotesButton.focus();
+            return;
+        }
         closeCardSettings();
         cardSettingsButton.focus();
     }
 });
 
 applyCardFieldSettings();
+
+const cardImportDialog = document.getElementById("cardImportDialog");
+const cardImportFile = document.getElementById("cardImportFile");
+const cardImportStatus = document.getElementById("cardImportStatus");
+const cardImportPreview = document.getElementById("cardImportPreview");
+const cardImportConfirm = document.getElementById("cardImportConfirm");
+const cardImportCancel = document.getElementById("cardImportCancel");
+document.body.appendChild(cardImportDialog);
+let pendingImportCards = [];
+let importDestination = null;
+let importBusy = false;
+let importReadVersion = 0;
+
+function matchesImportDestination() {
+    return importDestination && currentSet === importDestination.setId
+        && currentLanguage === importDestination.languageId && activeAuthUserId === importDestination.owner;
+}
+
+document.getElementById("cardUploadButton").addEventListener("click", () => {
+    if (!currentSet || !currentLanguage) return;
+    importDestination = {setId:currentSet, languageId:currentLanguage, owner:activeAuthUserId};
+    pendingImportCards = [];
+    importReadVersion++;
+    cardImportFile.value = "";
+    cardImportPreview.replaceChildren();
+    cardImportStatus.textContent = "Choose a file to preview its cards.";
+    cardImportConfirm.disabled = true;
+    cardImportConfirm.textContent = "Import cards";
+    cardImportCancel.textContent = "Cancel";
+    document.getElementById("cardImportDestination").textContent = `Add cards to ${sets.find(set => set.id === currentSet)?.name || "the current set"}.`;
+    closeCardSettings();
+    cardImportDialog.showModal();
+});
+
+cardImportFile.addEventListener("change", async () => {
+    const version = ++importReadVersion;
+    pendingImportCards = [];
+    cardImportConfirm.disabled = true;
+    cardImportPreview.replaceChildren();
+    const file = cardImportFile.files[0];
+    if (!file) return;
+    if (!/\.txt$/i.test(file.name) || file.size > 1024 * 1024) {
+        cardImportStatus.textContent = "Choose a .txt file no larger than 1 MB.";
+        return;
+    }
+    cardImportStatus.textContent = "Reading file…";
+    try {
+        const text = await file.text();
+        if (version !== importReadVersion || !cardImportDialog.open) return;
+        if (text.replace(/(?:\r\n|\n|\r)$/, "").split(/\r\n|\n|\r/).length > 1000) {
+            cardImportStatus.textContent = "This file has more than 1,000 lines. Split it into smaller files.";
+            return;
+        }
+        if (!matchesImportDestination()) {
+            cardImportStatus.textContent = "The current set changed. Close this preview and choose your set again.";
+            return;
+        }
+        const existingCards = cards.filter(card => !card.hidden && card.setId === currentSet && card.languageId === currentLanguage);
+        const preview = TextCardImport.preview(text, existingCards, sameFlashcardContent);
+        pendingImportCards = preview.pending;
+        const invalid = preview.invalidLines.length
+            ? ` Invalid lines to skip: ${preview.invalidLines.slice(0, 10).join(", ")}${preview.invalidLines.length > 10 ? ", …" : ""}.` : "";
+        cardImportStatus.textContent = `${pendingImportCards.length} cards ready. Skipping duplicates: ${preview.duplicates}; invalid lines: ${preview.invalidLines.length}.${invalid}`;
+        pendingImportCards.slice(0, 5).forEach(card => {
+            const item = document.createElement("li");
+            item.textContent = `${card.word} = ${card.definition}`;
+            cardImportPreview.appendChild(item);
+        });
+        cardImportConfirm.textContent = `Import ${pendingImportCards.length} cards`;
+        cardImportConfirm.disabled = !pendingImportCards.length;
+    } catch {
+        if (version === importReadVersion) cardImportStatus.textContent = "The file could not be read. Please choose it again.";
+    }
+});
+
+cardImportConfirm.addEventListener("click", async () => {
+    if (importBusy || !pendingImportCards.length || !matchesImportDestination()) return;
+    importBusy = true;
+    cardImportFile.disabled = true;
+    cardImportConfirm.disabled = true;
+    cardImportCancel.disabled = true;
+    let imported = 0;
+    let reason = "";
+    try {
+        while (pendingImportCards.length) {
+            if (!matchesImportDestination()) { reason = "Your selected set or account changed."; break; }
+            if (!canCreateRecord("cards")) { reason = "Your account's card limit was reached or creation is unavailable."; break; }
+            const details = pendingImportCards[0];
+            if (cards.some(card => !card.hidden && card.setId === currentSet && card.languageId === currentLanguage && sameFlashcardContent(card, details))) {
+                pendingImportCards.shift();
+                continue;
+            }
+            const card = {...details, id:crypto.randomUUID(), languageId:importDestination.languageId,
+                setId:importDestination.setId, status:"new", hidden:false};
+            if (!await persistNewRecord("cards", card)) { reason = "Saving stopped. Check your connection before retrying."; break; }
+            pendingImportCards.shift();
+            recentlyCreatedCardIds.add(card.id);
+            rewardDogFullness("create");
+            imported++;
+            cardImportStatus.textContent = `Imported ${imported} cards…`;
+        }
+        if (imported) {
+            renderCards(masterFilter.value);
+            await saveAppData();
+            successMessage.classList.remove("success-message-hidden");
+        }
+    } catch {
+        reason = "Import stopped unexpectedly. Cards already added have been kept.";
+    } finally {
+        importBusy = false;
+        cardImportFile.disabled = false;
+        cardImportCancel.disabled = false;
+        cardImportCancel.textContent = "Done";
+        cardImportPreview.replaceChildren();
+        cardImportConfirm.textContent = pendingImportCards.length ? `Import ${pendingImportCards.length} remaining cards` : "Import complete";
+        cardImportConfirm.disabled = !pendingImportCards.length || !matchesImportDestination();
+        cardImportStatus.textContent = `Imported ${imported} cards. ${reason} ${pendingImportCards.length ? `${pendingImportCards.length} cards have not been added.` : "Import complete."}`;
+    }
+});
+cardImportCancel.addEventListener("click", () => { if (!importBusy) cardImportDialog.close(); });
+cardImportDialog.addEventListener("cancel", event => { if (importBusy) event.preventDefault(); });
+cardImportDialog.addEventListener("close", () => {
+    importReadVersion++;
+    pendingImportCards = [];
+    cardSettingsButton.focus({preventScroll:true});
+});
 
 function parseWordAndDefinition(value) {
     const rawValue = value.trim();
@@ -2707,6 +3344,7 @@ if(exists){
         hidden:false
     };
     if (!await persistNewRecord("cards", newCard)) return;
+    recentlyCreatedCardIds.add(newCard.id);
     rewardDogFullness("create");
     saveAppData();
     cardTextInput.value = "";
@@ -2720,9 +3358,7 @@ if(exists){
     renderCards(masterFilter.value);
         successMessage.classList.remove("success-message-hidden");
 
-    setTimeout(() => {
-        successMessage.classList.add("success-message-hidden");
-    }, 2500);
+    // Keep the collection shortcut available while more cards are being created.
 });
 
 
@@ -3457,17 +4093,19 @@ function practiceSettingsMarkup(quizOnly = false, spacedOnly = false) {
         <button type="button" class="settings-btn" aria-label="Open practice settings" aria-expanded="false" aria-controls="practiceSettingsPanel">
             <img src="images/shared/settingsbutton.png" alt="">
         </button>
-        <div id="practiceSettingsPanel" class="practice-settings-panel" hidden>
-            <button type="button" class="practice-reverse-toggle" aria-label="Reverse cards" title="Reverse cards" data-practice-reverse aria-pressed="${practiceReverseSides}">
-                <span class="practice-toggle-track" aria-hidden="true"><span class="practice-toggle-knob"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" focusable="false"><path d="M4 7h16m-5-5 5 5-5 5M20 17H4m5-5-5 5 5 5"/></svg></span></span>
-            </button>
-            <button type="button" class="practice-symbol-toggle" title="Show pronunciation" aria-label="Show pronunciation" data-practice-setting="pronunciation" aria-pressed="${practiceShowPronunciation}"><img class="practice-setting-icon" src="images/icons/noteicon.png" alt="" aria-hidden="true" draggable="false"></button>
-            <button type="button" class="practice-symbol-toggle" title="Show category" aria-label="Show category" data-practice-setting="category" aria-pressed="${practiceShowCategory}"><img class="practice-setting-icon" src="images/icons/category%20icon.png" alt="" aria-hidden="true" draggable="false"></button>
-            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="Typing practice" aria-label="Typing practice" data-practice-setting="typing" aria-pressed="${!quizOnly && practiceTypingEnabled}"><img class="practice-setting-icon" src="images/icons/typing.png" alt="" aria-hidden="true" draggable="false"></button>` : ""}
-            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="${quizSession ? "Reveal" : "Quiz"}" aria-label="${quizSession ? "Reveal" : "Quiz"}" data-practice-setting="${quizSession ? "reveal" : "quiz"}" aria-pressed="${modeSelected}"><img class="practice-setting-icon" src="images/icons/${quizSession ? "reveal%20icon.png" : "quiz%20icon.png"}" alt="" aria-hidden="true" draggable="false"></button>` : ""}
-            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="${spacedSession ? "Reveal" : "Spaced repetition"}" aria-label="${spacedSession ? "Reveal" : "Spaced repetition"}" data-practice-setting="${spacedSession ? "reveal" : "spaced-repetition"}" aria-pressed="${spacedSession ? globalThis.practiceSpacedOverride === "reveal" : spacedOnly}">${spacedSession ? '<img class="practice-setting-icon" src="images/icons/reveal%20icon.png" alt="" aria-hidden="true" draggable="false">' : '<img class="practice-setting-icon" src="images/icons/spacedrepetitionicon.png" alt="" aria-hidden="true" draggable="false">'}</button>` : ""}
-            ${hasProStudyModes() && revealSession ? `<button type="button" class="practice-symbol-toggle" title="Reveal" aria-label="Reveal" data-practice-setting="reveal" aria-pressed="${!quizOnly && !spacedOnly && !practiceTypingEnabled}"><img class="practice-setting-icon" src="images/icons/reveal%20icon.png" alt="" aria-hidden="true" draggable="false"></button>` : ""}
+        <div id="practiceSettingsPanel" class="practice-settings-panel" role="group" aria-label="Practice settings" hidden>
+            <div class="practice-settings-side practice-settings-left" role="group" aria-label="Practice modes">
+            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="Typing practice" aria-label="Typing practice" data-practice-setting="typing" aria-pressed="${!quizOnly && practiceTypingEnabled}"><img class="practice-setting-icon" src="images/icons/pinktypingsymbol2.png" alt="" draggable="false"></button>` : ""}
+            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="${quizSession ? "Reveal" : "Quiz"}" aria-label="${quizSession ? "Reveal" : "Quiz"}" data-practice-setting="${quizSession ? "reveal" : "quiz"}" aria-pressed="${modeSelected}"><img class="practice-setting-icon" src="images/icons/${quizSession ? "revealsymbol4.png" : "pinkquizsymbol2.png"}" alt="" draggable="false"></button>` : ""}
+            ${hasProStudyModes() ? `<button type="button" class="practice-symbol-toggle" title="${spacedSession ? "Reveal" : "Spaced repetition"}" aria-label="${spacedSession ? "Reveal" : "Spaced repetition"}" data-practice-setting="${spacedSession ? "reveal" : "spaced-repetition"}" aria-pressed="${spacedSession ? globalThis.practiceSpacedOverride === "reveal" : spacedOnly}"><img class="practice-setting-icon" src="images/icons/${spacedSession ? "revealsymbol4.png" : "pinkspacedrepetitionsymbol.png"}" alt="" draggable="false"></button>` : ""}
+            ${hasProStudyModes() && revealSession ? `<button type="button" class="practice-symbol-toggle" title="Reveal" aria-label="Reveal" data-practice-setting="reveal" aria-pressed="${!quizOnly && !spacedOnly && !practiceTypingEnabled}"><img class="practice-setting-icon" src="images/icons/revealsymbol4.png" alt="" draggable="false"></button>` : ""}
+            </div>
+            <div class="practice-settings-side practice-settings-right" role="group" aria-label="Card display">
             ${globalThis.practiceTimer?.settingsMarkup() || ""}
+            <button type="button" class="practice-symbol-toggle" title="Show pronunciation" aria-label="Show pronunciation" data-practice-setting="pronunciation" aria-pressed="${practiceShowPronunciation}"><img class="practice-setting-icon" src="images/icons/pinknotes.png" alt="" draggable="false"></button>
+            <button type="button" class="practice-symbol-toggle" title="Show category" aria-label="Show category" data-practice-setting="category" aria-pressed="${practiceShowCategory}"><img class="practice-setting-icon" src="images/icons/pinkcategorysymbol2.png" alt="" draggable="false"></button>
+            <button type="button" class="practice-reverse-toggle" aria-label="Reverse cards" title="Reverse cards" data-practice-reverse aria-pressed="${practiceReverseSides}"><img class="practice-setting-icon" src="images/icons/pinkswitchworddefinition.png" alt="" draggable="false"></button>
+            </div>
         </div>`;
 }
 
@@ -3701,7 +4339,10 @@ scrollcards.addEventListener("click", (e) => {
 
     if (settingsBtn) {
         const willOpen = settingsPanel?.hidden ?? false;
-        if (settingsPanel) settingsPanel.hidden = !willOpen;
+        if (settingsPanel) {
+            settingsPanel.classList.toggle("is-opening", willOpen);
+            settingsPanel.hidden = !willOpen;
+        }
         settingsBtn.setAttribute("aria-expanded", String(willOpen));
         return;
     }
@@ -3714,15 +4355,22 @@ scrollcards.addEventListener("click", (e) => {
         return;
     }
 
-    if (settingsPanel && !e.target.closest(".practice-settings-panel")) {
-        settingsPanel.hidden = true;
-        scrollcards.querySelector(".settings-btn")?.setAttribute("aria-expanded", "false");
-    }
 });
 
 scrollcards.addEventListener("click", (event) => {
     const setting = event.target.closest("[data-practice-setting]");
     if (!setting) return;
+    if (globalThis.goalLessonSession?.active && ["reveal", "typing", "spaced-repetition", "quiz"].includes(setting.dataset.practiceSetting)) {
+        if (!hasProStudyModes()) return;
+        const exercise = globalThis.goalLessonSession.current;
+        if (!exercise) return;
+        exercise.mode = setting.dataset.practiceSetting === "spaced-repetition" ? "spaced" : setting.dataset.practiceSetting;
+        renderGoalLessonExercise();
+        const panel = scrollcards.querySelector(".practice-settings-panel");
+        if (panel) panel.hidden = false;
+        scrollcards.querySelector(".settings-btn")?.setAttribute("aria-expanded", "true");
+        return;
+    }
     if (globalThis.practiceSessionMode === "spaced-repetition" && ["reveal", "typing", "spaced-repetition", "quiz"].includes(setting.dataset.practiceSetting)) {
         if (!hasProStudyModes() || setting.dataset.practiceSetting === "spaced-repetition") return;
         const mode = setting.dataset.practiceSetting;
@@ -3918,12 +4566,15 @@ scrollcards.addEventListener("click",(e)=>{
        // 🎯 SESSION PROGRESS LOGIC
     if (countCurrentPracticeReveal) {
         countCurrentPracticeReveal = false;
+        if (globalThis.goalLessonSession?.active) {
+            recordStudyAnswer();
+            return;
+        }
         if (sessionGoalMode === "study") sessionProgress += 1;
         tomatoes += 1;
         lastStudiedAt = Date.now();
         rewardDogFullness("review");
         recordSetGoalActivity("study");
-        globalThis.SnackChallenges?.recordReview(snackChallenges, getLocalDateKey(new Date()));
 
         saveSession();
         updateMeter();
@@ -4064,6 +4715,7 @@ scrollcards.addEventListener("click", (e) => {
     }
 
     playMasteredAnimation(() => {
+    if (globalThis.goalLessonSession?.active) { advanceGoalLesson({mastered:true}); return; }
     if (studyQueue.length === 0) {
         scrollcards.innerHTML = "<p>🎉 Session complete!</p>";
         if (sessionGoalMode === "study") resetMeter();
@@ -4086,6 +4738,7 @@ scrollcards.addEventListener("click", (e) => {
 function moveToNextValidCard() {
     if (masteryPlaying) return;
     if (achievementPlaying) return;
+    if (globalThis.goalLessonSession?.active) { advanceGoalLesson(); return; }
 
     while (practiceHistoryIndex + 1 < practiceHistory.length) {
         practiceHistoryIndex += 1;
@@ -4150,6 +4803,7 @@ function moveToNextValidCard() {
 }
 
 function moveToPreviousValidCard() {
+    if (globalThis.goalLessonSession?.active) return;
     if (masteryPlaying) return;
     if (achievementPlaying) return;
 
@@ -4232,10 +4886,8 @@ function meterComplete() {
     // Restart the GIF, hide the practice card, and show the celebration.
     scrollcards.classList.add("goal-card-hidden");
     ketchupMeterContainer.classList.add("hidden-meter");
-    currentDogIndex = 0;
-    setDogFrame(currentDogIndex);
-    achievementGif.src = `images/website-only/reacheddailygoalpage/rainingtomatoes.gif?play=${Date.now()}`;
     goalAchievement.hidden = false;
+    playGoalCelebration();
 
 }
 
@@ -4255,18 +4907,22 @@ function recordDailyGoalCompletion() {
 }
 
 function hideGoalAchievement() {
+    closeDailyGoalPreview();
+    resetGoalFoodReveal();
     goalAchievement.hidden = true;
     scrollcards.classList.remove("goal-card-hidden");
     achievementPlaying = false;
 }
 
 function advanceDailyPractice() {
+    const inLesson = globalThis.goalLessonSession?.active;
     const inQuiz = scrollcards.classList.contains("quiz-mode");
     const inSpaced = scrollcards.classList.contains("spaced-repetition-mode");
     const next = SetGoals.nextSet(setGoals, languages, sets, cards, currentLanguage, currentSet, 10, "study");
     hideGoalAchievement();
     hideMasteredAnimation();
     if (!next) {
+        globalThis.goalLessonSession?.stop();
         openStudyArea(false);
         dailyGoalReached = true;
         const unfinished = sets.some(set => languages.some(language => language.id === set.languageId) &&
@@ -4293,7 +4949,8 @@ function advanceDailyPractice() {
     updateAccountUsage();
     dailyGoalReached = false;
     resetMeter();
-    if (inQuiz && hasProStudyModes()) startQuizSession({preserveSessionMode:true});
+    if (inLesson) startGoalLesson();
+    else if (inQuiz && hasProStudyModes()) startQuizSession({preserveSessionMode:true});
     else if (inSpaced && hasProStudyModes()) startSpacedRepetitionSession();
     else startPracticeSession();
     updateMeter();
@@ -4422,7 +5079,9 @@ function renderTableSentence(element, sentence, terms) {
 }
 
 function renderCards(filterCategory="all", { preserveTableScroll = false } = {}){
+    globalThis.collectionMasterFilter?.sync();
     if (!currentLanguage) return;
+    const selectedFilters = globalThis.collectionMasterFilter?.values() || [filterCategory];
     const previousTableWrap = preserveTableScroll && collectionView === "table"
         ? notesContainer.querySelector(".collection-table-wrap") : null;
     const tableScroll = previousTableWrap ? {
@@ -4431,8 +5090,9 @@ function renderCards(filterCategory="all", { preserveTableScroll = false } = {})
         containerTop: notesContainer.scrollTop,
         containerLeft: notesContainer.scrollLeft
     } : null;
-    const searchValue = searchBar.value.trim().toLowerCase();
-    searchBar.placeholder = collectionView === "calendar" ? "Search date:" : "Search...";
+    const normalizeSearchText = value => String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    const searchValue = normalizeSearchText(searchBar.value.trim());
+    searchBar.placeholder = collectionView === "calendar" ? "Search date:" : "";
     notesContainer.innerHTML="";
     notesContainer.classList.toggle("table-view", collectionView === "table");
     notesContainer.classList.toggle("calendar-view", collectionView === "calendar");
@@ -4448,18 +5108,18 @@ function renderCards(filterCategory="all", { preserveTableScroll = false } = {})
             card.setId === currentSet &&
             !card.hidden;
 
-        const matchesCategory =
-            filterCategory === "all" ||
-            (filterCategory === "mastered"
+        const matchesCategory = selectedFilters.every(filter =>
+            filter === "all" ||
+            (filter === "mastered"
                 ? card.status === "mastered"
-                : filterCategory === "unmastered"
+                : filter === "unmastered"
                     ? card.status !== "mastered"
-                    : categoryList(card.category).includes(filterCategory));
+                    : categoryList(card.category).includes(filter)));
 
         const matchesSearch =
-            (card.word || "").toLowerCase().includes(searchValue) ||
-            (card.definition || "").toLowerCase().includes(searchValue) ||
-            (card.pronunciation || "").toLowerCase().includes(searchValue);
+            normalizeSearchText(card.word).includes(searchValue) ||
+            normalizeSearchText(card.definition).includes(searchValue) ||
+            normalizeSearchText(card.pronunciation).includes(searchValue);
 
         return isInSelectedPlace && matchesCategory && matchesSearch;
     });
@@ -4481,10 +5141,14 @@ function renderCards(filterCategory="all", { preserveTableScroll = false } = {})
         return;
     }
 
+    matchingCards.sort((first, second) => Number(highlightedCollectionCardIds.has(second.id))
+        - Number(highlightedCollectionCardIds.has(first.id)));
     matchingCards.forEach((card) => {
          const cardElement=document.createElement("div");
          cardElement.className ="note-card-details";
          cardElement.dataset.id=card.id;
+         const newlyCreated = highlightedCollectionCardIds.has(card.id);
+         cardElement.classList.toggle("newly-created-card", newlyCreated);
          cardElement.innerHTML=`
           <button type="button" class="note-card-flip" aria-pressed="false">
             <span class="note-card-face note-card-front">
@@ -4520,7 +5184,7 @@ function renderCards(filterCategory="all", { preserveTableScroll = false } = {})
                sentence,
                card.sentence ? [card.word, card.definition] : []
            );
-           flipButton.setAttribute("aria-label", `${card.word}: ${card.definition}. Show sentence`);
+           flipButton.setAttribute("aria-label", `${newlyCreated ? "Newly created card. " : ""}${card.word}: ${card.definition}. Show sentence`);
            flipButton.addEventListener("click", () => {
                const flipped = flipButton.classList.toggle("is-flipped");
                flipButton.setAttribute("aria-pressed", String(flipped));
@@ -4536,9 +5200,14 @@ function renderCards(filterCategory="all", { preserveTableScroll = false } = {})
            const menu = cardElement.querySelector(".tomato-category-menu");
            renderCategoryBadges(select, card.category);
            select.setAttribute("aria-label", `Change category for ${card.word}`);
+           let categoryChanged = false;
            const closeMenu = () => {
                menu.hidden = true;
                select.setAttribute("aria-expanded", "false");
+               if (categoryChanged && masterFilter.value !== "all") {
+                   categoryChanged = false;
+                   renderCards(masterFilter.value);
+               }
            };
            [...new Set([...categories, ...categoryList(card.category), ""])].forEach(category => {
                const option = document.createElement("button");
@@ -4556,14 +5225,13 @@ function renderCards(filterCategory="all", { preserveTableScroll = false } = {})
                    renderCategoryBadges(select, card.category);
                    fitCollectionCard(cardElement);
                    menu.querySelectorAll("button").forEach(item => item.setAttribute("aria-checked", String(categoryList(card.category).includes(item.dataset.category))));
-                   closeMenu();
-                   select.focus();
+                   categoryChanged = true;
                    saveCards();
-                   if (masterFilter.value !== "all") renderCards(masterFilter.value);
                });
                menu.appendChild(option);
            });
            const openMenu = () => {
+               prioritizeSelectedCategories(menu, card.category);
                menu.hidden = false;
                select.setAttribute("aria-expanded", "true");
                (menu.querySelector('[aria-checked="true"]') || menu.querySelector('button'))?.focus();
@@ -4601,20 +5269,33 @@ let collectionCalendarSearchDate = null;
 function searchCollectionDate(value) {
     collectionCalendarSearchDate = null;
     const text = value.trim();
-    const match = text.match(/^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/)
+    const match = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/)
         || text.match(/^(\d{2})(\d{2})(\d{2}|\d{4})$/);
-    if (!match) return false;
-    const month = Number(match[1]);
-    const day = Number(match[2]);
-    const year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
-    const date = new Date(year, month - 1, day);
-    if (year < 2026 || year > 9999 || date.getFullYear() !== year
-        || date.getMonth() !== month - 1 || date.getDate() !== day) return false;
-    collectionCalendarMonth = month - 1;
-    collectionCalendarYear = year;
-    collectionCalendarShowingMonths = false;
-    collectionCalendarSearchDate = getLocalDateKey(date);
-    return true;
+    const namedMatch = text.match(/^([a-z]+)\s+(\d{1,2})(?:,\s*|\s+)(\d{2}|\d{4})$/i);
+    const dayFirstMatch = text.match(/^(\d{1,2})\s+([a-z]+)(?:,\s*|\s+)(\d{2}|\d{4})$/i);
+    const yearText = (match || namedMatch || dayFirstMatch)?.[3];
+    if (!yearText) return false;
+    const year = yearText.length === 2 ? 2000 + Number(yearText) : Number(yearText);
+    const candidates = [];
+    if (match) {
+        // Preserve month-first searches when both date orders are valid.
+        candidates.push([Number(match[1]), Number(match[2])], [Number(match[2]), Number(match[1])]);
+    } else {
+        const monthName = namedMatch ? namedMatch[1] : dayFirstMatch[2];
+        const month = collectionMonths.findIndex(([name]) => name.toLowerCase() === monthName.toLowerCase()) + 1;
+        candidates.push([month, Number(namedMatch ? namedMatch[2] : dayFirstMatch[1])]);
+    }
+    for (const [month, day] of candidates) {
+        const date = new Date(year, month - 1, day);
+        if (year < 2026 || year > 9999 || date.getFullYear() !== year
+            || date.getMonth() !== month - 1 || date.getDate() !== day) continue;
+        collectionCalendarMonth = month - 1;
+        collectionCalendarYear = year;
+        collectionCalendarShowingMonths = false;
+        collectionCalendarSearchDate = getLocalDateKey(date);
+        return true;
+    }
+    return false;
 }
 
 const collectionMonths = [
@@ -4634,7 +5315,8 @@ const collectionMonths = [
 
 function renderCollectionMonthPicker() {
     const year = collectionCalendarYear;
-    const lastYear = Math.max(new Date().getFullYear() + 10, year);
+    const today = new Date();
+    const lastYear = Math.max(today.getFullYear() + 10, year);
     const availableYears = Array.from({ length:lastYear - 2026 + 1 }, (_, index) => 2026 + index);
     notesContainer.innerHTML = `
         <section class="collection-hotdog-months" aria-label="Choose a calendar month">
@@ -4647,7 +5329,8 @@ function renderCollectionMonthPicker() {
                         const left = [23.3, 16.4, 10.8][row] + column * 17.7;
                         const top = [9.6, 21.8, 34.2][row];
                         const lift = [40, 62, 84][row];
-                        return `<button type="button" class="collection-hotdog-month" data-calendar-month="${index}" style="--hotdog-left:${left}%;--hotdog-top:${top}%;--hotdog-layer:${row + 1};--hotdog-lift:-${lift}%" aria-label="View ${month} ${year}" title="${month}">
+                        const currentMonth = year === today.getFullYear() && index === today.getMonth();
+                        return `<button type="button" class="collection-hotdog-month" data-calendar-month="${index}"${currentMonth ? ' aria-current="date"' : ""} style="--hotdog-left:${left}%;--hotdog-top:${top}%;--hotdog-layer:${row + 1};--hotdog-lift:-${lift}%" aria-label="View ${month} ${year}" title="${month}">
                             <img src="images/collectionpage%20images/calendar%20section/realmonthhotdog.png" alt="" draggable="false">
                             <span class="collection-hotdog-month-name" aria-hidden="true">${month}</span>
                         </button>`;
@@ -5031,6 +5714,15 @@ function renderCardsTable(matchingCards) {
         propertyMenu.setAttribute("role", "listbox");
         propertyMenu.setAttribute("aria-multiselectable", "true");
         propertyMenu.hidden = true;
+        let categoryChanged = false;
+        const closePropertyMenu = () => {
+            propertyMenu.hidden = true;
+            propertyButton.setAttribute("aria-expanded", "false");
+            if (categoryChanged && masterFilter.value !== "all") {
+                categoryChanged = false;
+                renderCards(masterFilter.value, { preserveTableScroll: true });
+            }
+        };
 
         [...new Set([...categories, ...categoryList(card.category), ""])].forEach((property) => {
             const option = document.createElement("button");
@@ -5049,13 +5741,8 @@ function renderCardsTable(matchingCards) {
                 card.category = result.value;
                 renderCategoryBadges(propertyButton, card.category);
                 propertyMenu.querySelectorAll("button").forEach(item => item.setAttribute("aria-selected", String(categoryList(card.category).includes(item.dataset.category))));
-                propertyMenu.hidden = true;
-                propertyButton.setAttribute("aria-expanded", "false");
+                categoryChanged = true;
                 saveCards();
-
-                if (masterFilter.value !== "all") {
-                    renderCards(masterFilter.value);
-                }
             });
 
             propertyMenu.appendChild(option);
@@ -5063,20 +5750,31 @@ function renderCardsTable(matchingCards) {
 
         propertyButton.addEventListener("click", () => {
             const willOpen = propertyMenu.hidden;
+            if (!willOpen) {
+                closePropertyMenu();
+                return;
+            }
 
             table.querySelectorAll(".table-property-options").forEach((menu) => {
                 menu.hidden = true;
                 menu.previousElementSibling?.setAttribute("aria-expanded", "false");
             });
 
+            if (willOpen) prioritizeSelectedCategories(propertyMenu, card.category);
             propertyMenu.hidden = !willOpen;
             propertyButton.setAttribute("aria-expanded", String(willOpen));
         });
 
         propertyDropdown.addEventListener("focusout", (event) => {
             if (!propertyDropdown.contains(event.relatedTarget)) {
-                propertyMenu.hidden = true;
-                propertyButton.setAttribute("aria-expanded", "false");
+                closePropertyMenu();
+            }
+        });
+        propertyDropdown.addEventListener("keydown", event => {
+            if (event.key === "Escape" && !propertyMenu.hidden) {
+                event.preventDefault();
+                propertyButton.focus();
+                closePropertyMenu();
             }
         });
 
@@ -5321,39 +6019,92 @@ function saveCards(){
 
 function renderVendingSnackProgress() {
     document.querySelectorAll(".vending-product").forEach(product => {
-        const progress = SnackChallenges.progress(snackChallenges, product.dataset.name, goalCompletionDates);
-        const bar = product.querySelector("progress");
-        if (!progress || !bar) return;
-        bar.max = progress.target;
-        bar.value = progress.current;
-        product.style.setProperty("--snack-progress", `${Math.min(100, Math.max(0, progress.current / progress.target * 100))}%`);
-        bar.setAttribute("aria-label", `${progress.name} challenge: ${progress.current} of ${progress.target}`);
+        const name = product.dataset.name;
         const count = product.querySelector(".snack-progress-count");
-        if (count) count.textContent = `${progress.current} / ${progress.target}`;
-        product.classList.toggle("snack-ready", progress.ready);
+        const quantity = snackChallenges.inventory[name] || 0;
+        if (count) count.textContent = String(quantity);
+        const discovered = snackChallenges.discovered[name] === true;
+        product.dataset.rewardLabel = discovered ? name : "";
+        product.classList.toggle("snack-ready", quantity > 0);
+        product.classList.toggle("snack-discovered", discovered);
+        product.dataset.quantity = String(quantity);
+        product.setAttribute("aria-label", discovered
+            ? `${name}: ${quantity} available. View reward details`
+            : "Mystery food. Earn a daily-goal gift to reveal it");
+        product.querySelector("img").alt = discovered ? name : "Mystery food silhouette";
     });
+}
+
+let dogEatingAnimation = null;
+let dogEatingReplay = 0;
+
+function playDogEating() {
+    const finish = () => {
+        dogEatingAnimation?.remove();
+        dogEatingAnimation = null;
+        renderDogFullness();
+        if (!vendingMachinePanel.hidden || !startButton.hidden) {
+            renderDogHungerMood(DogFullness.level(dogFullness), true);
+        }
+    };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        finish();
+        return;
+    }
+
+    const image = document.createElement("img");
+    image.className = "dog-eating-head";
+    image.alt = "";
+    image.hidden = true;
+    dogEatingAnimation = image;
+    const loadTimer = setTimeout(finish, 10000);
+    image.addEventListener("load", () => {
+        clearTimeout(loadTimer);
+        image.hidden = false;
+        // The GIF has 22 frames at 150 ms each and no playback-ended event.
+        setTimeout(finish, 3300);
+    }, {once:true});
+    image.addEventListener("error", () => {
+        clearTimeout(loadTimer);
+        finish();
+    }, {once:true});
+    dogphoto.appendChild(image);
+    image.src = `images/shared/dogeating.gif?replay=${++dogEatingReplay}`;
+}
+
+function feedDogSnack(name) {
+    if (vendingMachinePanel.hidden || dogEatingAnimation) return false;
+    if (!SnackChallenges.consume(snackChallenges, name)) return false;
+    rewardDogFullness("snack");
+    playDogEating();
+    const full = DogFullness.level(dogFullness) === 100;
+    document.getElementById("snackReaction").textContent = full
+        ? `${name} shared. Full tummy!`
+        : `${name} shared. Your dog has room for more tomatoes!`;
+    renderVendingSnackProgress();
+    saveAppData();
+    return true;
 }
 
 function openSnackDetails(product) {
     if (vendingMachinePanel.hidden || !product || product.hidden) return;
-    const progress = SnackChallenges.progress(snackChallenges, product.dataset.name, goalCompletionDates);
-    if (!progress) return;
+    renderVendingSnackProgress();
+    const food = SnackChallenges.definitions.find(item => item.name === product.dataset.name);
+    if (!food) return;
     const dialog = document.getElementById("snackDetails");
-    dialog.dataset.snack = progress.name;
-    document.getElementById("snackName").textContent = progress.name;
+    dialog.dataset.snack = food.name;
+    const discovered = snackChallenges.discovered[food.name] === true;
+    const quantity = snackChallenges.inventory[food.name] || 0;
+    document.getElementById("snackName").textContent = discovered ? food.name : "Mystery food";
     const image = document.getElementById("snackImage");
     image.src = product.querySelector("img").getAttribute("src");
-    image.alt = progress.name;
-    document.getElementById("snackChallenge").textContent = progress.challenge;
-    document.getElementById("snackBenefit").textContent = progress.benefit;
-    document.getElementById("snackProgressText").textContent = `${progress.current} / ${progress.target}${progress.ready ? " · Ready to share!" : " · In progress"}`;
-    const bar = document.getElementById("snackDetailProgress");
-    bar.max = progress.target;
-    bar.value = progress.current;
+    image.alt = discovered ? food.name : "Mystery food silhouette";
+    dialog.classList.toggle("snack-mystery", !discovered);
+    document.getElementById("snackBenefit").textContent = food.benefit;
+    document.getElementById("snackProgressText").textContent = `${quantity} available to feed`;
     const claim = document.getElementById("snackClaim");
-    claim.disabled = !progress.ready;
-    claim.textContent = progress.ready ? "Give to your dog" : "Keep studying to earn";
-    document.getElementById("snackReaction").textContent = "";
+    claim.disabled = quantity === 0;
+    claim.textContent = quantity > 0 ? "Give to your dog" : "No food available";
     dialog.showModal();
 }
 
@@ -5365,20 +6116,7 @@ document.getElementById("snackDetails").addEventListener("click", event => {
 });
 document.getElementById("snackClaim").addEventListener("click", () => {
     const dialog = document.getElementById("snackDetails");
-    if (!SnackChallenges.claim(snackChallenges, dialog.dataset.snack, goalCompletionDates)) return;
-    const reactions = ["A happy little wiggle! Your dog looks ready for your next adventure.", "Your dog beams at you. That treat really hit the spot!", "An excited paw shuffle! Your study buddy is feeling playful."];
-    const reaction = reactions[Math.floor(Math.random() * reactions.length)];
-    setDogFrame(Math.floor(Math.random() * dogFrames.length));
-    dogSpeechBubble.hidden = false;
-    dogSpeechBubble.textContent = reaction;
-    dogphoto.setAttribute("aria-label", `Your study dog says: ${reaction}`);
-    document.getElementById("snackReaction").textContent = reaction;
-    document.getElementById("snackClaim").disabled = true;
-    document.getElementById("snackClaim").textContent = "Treat shared!";
-    document.getElementById("snackProgressText").textContent = "A fresh challenge is ready. Earn this treat again!";
-    document.getElementById("snackDetailProgress").value = 0;
-    renderVendingSnackProgress();
-    saveAppData();
+    if (feedDogSnack(dialog.dataset.snack)) dialog.close();
 });
 renderVendingSnackProgress();
 
@@ -5388,6 +6126,20 @@ const vendingMachineScene = mainBoard.closest(".flashcards");
 const vendingTomato = document.getElementById("vendingTomato");
 const vendingTomatoBox = document.getElementById("vendingTomatoBox");
 let vendingTomatoDrag = null;
+let snackDrag = null;
+
+function isOverDogHead(event) {
+    return document.elementFromPoint(event.clientX, event.clientY) === dogHead;
+}
+
+function cancelSnackDrag(event) {
+    if (!snackDrag || (event && event.pointerId !== snackDrag.id)) return;
+    const {product, id, ghost} = snackDrag;
+    snackDrag = null;
+    ghost?.remove();
+    dogHead.classList.remove("snack-drop-target");
+    if (product.hasPointerCapture(id)) product.releasePointerCapture(id);
+}
 
 function initializeVendingProducts() {
     const viewport = document.getElementById("vendingProducts");
@@ -5398,7 +6150,6 @@ function initializeVendingProducts() {
     products.forEach(product => {
         product.hidden = false;
         product.setAttribute("role", "button");
-        product.setAttribute("aria-label", "View " + product.dataset.name + " challenge and details");
         product.setAttribute("aria-haspopup", "dialog");
         product.tabIndex = 0;
         product.addEventListener("click", event => {
@@ -5411,6 +6162,35 @@ function initializeVendingProducts() {
             event.stopPropagation();
             if (!event.repeat) openSnackDetails(product);
         });
+        product.addEventListener("pointerdown", event => {
+            if (event.button !== 0 || snackDrag || dogEatingAnimation || !product.classList.contains("snack-ready")) return;
+            snackDrag = {product, id:event.pointerId, x:event.clientX, y:event.clientY, ghost:null};
+            product.setPointerCapture(event.pointerId);
+        });
+        product.addEventListener("pointermove", event => {
+            if (snackDrag?.product !== product || snackDrag.id !== event.pointerId) return;
+            if (!snackDrag.ghost) {
+                if (Math.hypot(event.clientX - snackDrag.x, event.clientY - snackDrag.y) <= 10) return;
+                dragged = true;
+                const ghost = product.querySelector("img").cloneNode(false);
+                ghost.className = "snack-drag-ghost";
+                ghost.alt = "";
+                ghost.setAttribute("aria-hidden", "true");
+                document.body.appendChild(ghost);
+                snackDrag.ghost = ghost;
+            }
+            snackDrag.ghost.style.left = `${event.clientX}px`;
+            snackDrag.ghost.style.top = `${event.clientY}px`;
+            dogHead.classList.toggle("snack-drop-target", isOverDogHead(event));
+        });
+        product.addEventListener("pointerup", event => {
+            if (snackDrag?.product !== product || snackDrag.id !== event.pointerId) return;
+            const droppedOnDog = snackDrag.ghost && isOverDogHead(event);
+            cancelSnackDrag();
+            if (droppedOnDog) feedDogSnack(product.dataset.name);
+        });
+        product.addEventListener("pointercancel", cancelSnackDrag);
+        product.addEventListener("lostpointercapture", cancelSnackDrag);
     });
     // Let the browser scroll normally; a drag must not also open a reward.
     viewport.addEventListener("pointerdown", event => {
@@ -5606,9 +6386,15 @@ function setVendingMachineOpen(open) {
     closeVendingMachine.hidden = !open;
     if (open) {
         updateVendingTomatoBalance();
-        if (globalThis.SnackChallenges) renderVendingSnackProgress();
+        if (globalThis.SnackChallenges) {
+            renderVendingSnackProgress();
+            renderDogHungerMood(DogFullness.level(dogFullness), true);
+        }
     }
-    else cancelVendingTomatoDrag();
+    else {
+        cancelVendingTomatoDrag();
+        cancelSnackDrag();
+    }
     vendingMachineScene.classList.toggle("vending-open", open);
     dogHead.setAttribute("aria-expanded", String(open));
     dogHead.setAttribute("aria-label", open ? "Close Rewards" : "Open Rewards");

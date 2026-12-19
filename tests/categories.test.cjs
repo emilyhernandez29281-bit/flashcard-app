@@ -392,7 +392,7 @@ test('submitting a flashcard saves all selected categories and clears the select
     Object.assign(ctx,{
         currentLanguage:'en',currentSet:'set',cards:[],showCategoryField:true,showPronunciationField:true,showSentenceField:true,
         cardTextInput:new Element('input'),cardPronunciationInput:new Element('input'),cardSentenceInput:new Element('input'),
-        errorMessage:new Element(),successMessage:new Element(),
+        errorMessage:new Element(),successMessage:new Element(),recentlyCreatedCardIds:new Set(),
         crypto:{randomUUID:()=> 'new-card'},canCreateRecord:()=>true,updateCreateCardSubmitState(){},
         async persistNewRecord(kind,card){ctx.newCard=card;ctx.cards.push(card);return true;}
     });
@@ -439,7 +439,7 @@ test('defaults stay selected for successive new cards and only apply while categ
     Object.assign(ctx, {currentLanguage:'en', currentSet:'one', cards:[], showCategoryField:true,
         showPronunciationField:false, showSentenceField:false,
         cardTextInput:new Element('input'), cardPronunciationInput:new Element('input'), cardSentenceInput:new Element('input'),
-        errorMessage:new Element(), successMessage:new Element(),
+        errorMessage:new Element(), successMessage:new Element(), recentlyCreatedCardIds:new Set(),
         crypto:{randomUUID:() => `card-${ctx.cards.length}`}, canCreateRecord:() => true, updateCreateCardSubmitState() {},
         async persistNewRecord(kind, card) {ctx.cards.push(card); return true;}
     });

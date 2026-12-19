@@ -3,22 +3,38 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const source = readFileSync(`${__dirname}/../implementation/script.js`, 'utf8');
+require('../implementation/goal-lesson.js');
+require('../implementation/spaced-navigation.js');
 
 function practiceContext(pro = true) {
     const elements = {};
     const element = id => elements[id] ||= {handlers:{}, addEventListener(type, handler) {this.handlers[type] = handler;}};
     const modes = ['scrollcards', 'quiz', 'spaced-repetition'].map(mode => Object.assign(element(mode), {dataset:{studyMode:mode}}));
     const ctx = vm.createContext({
-        document:{querySelectorAll:() => modes}, currentLanguage:'lang', dailyGoalReached:true, practiceShowTimer:true,
+        document:{querySelectorAll:() => modes}, currentLanguage:'lang', currentSet:'set', dailyGoalReached:true, practiceShowTimer:true,
+        sessionGoal:10, sessionGoalMode:'study', setGoals:{}, spacedRepetitionSchedule:{},
+        practiceReverseSides:false, practiceShowPronunciation:false, practiceShowCategory:false,
+        SetGoals:{progress:() => ({target:10, count:3, mode:'study', achieved:false})},
+        GoalLesson:globalThis.GoalLesson, SpacedReviewNavigation:globalThis.SpacedReviewNavigation,
+        achievementPlaying:false,
+        renderSpacedRepetitionCard() {ctx.rendered = 'spaced';},
+        renderQuizQuestion() {ctx.rendered = 'quiz';},
+        renderstudyCards() {ctx.rendered = ctx.practiceTypingEnabled ? 'typing' : 'reveal';},
+        openStudyArea() {}, scrollcards:{querySelector:() => null, insertAdjacentHTML() {}}, renderCategoryBadges() {},
+        tomatoes:0, lastStudiedAt:0, sessionProgress:0, reviewCount:0,
+        rewardDogFullness() {}, recordSetGoalActivity() {ctx.reviewCount++;},
+        showNoStudyCards() {ctx.done = true;}, practiceSettingsMarkup:() => '',
+        studyCardsInCurrentSet:() => [{id:'a', word:'one', definition:'uno'}, {id:'b', word:'two', definition:'dos'}],
         startpractice:element('startpractice'), hasProStudyModes:() => pro,
         showOptionsPage(page) {ctx.page = page;}, resetMeter() {ctx.reset = true;}, saveSession() {ctx.saved = true;},
         updateMeter() {},
         startPracticeSession() {ctx.started = 'scrollcards';}, startQuizSession() {ctx.started = 'quiz';},
         startSpacedRepetitionSession() {ctx.started = 'spaced-repetition';},
-        practiceTimer:{prepare() {ctx.prepared = true;}, start() {ctx.timerStarted = true;}}
+        practiceTimer:{prepare() {ctx.prepared = true;}, start() {ctx.timerStarted = true;}, stop() {ctx.timerStarted = false;}}
     });
     const start = source.indexOf('function beginPracticeMode(');
     vm.runInContext(source.slice(start, source.indexOf('scrollcards.addEventListener("click", event => {', start)), ctx);
+    vm.runInContext(source.slice(source.indexOf('function recordStudyAnswer()'), source.indexOf('function showNoCardsCreated()')), ctx);
     return {ctx, element};
 }
 
@@ -35,7 +51,7 @@ for (const mode of ['scrollcards', 'quiz', 'spaced-repetition']) {
         assert.equal(ctx.timerStarted, true);
     });
 }
-test('Practice starts Reveal directly for both Free and Pro, even after using Typing', () => {
+test('Practice starts Reveal for Free and a goal-sized mixed lesson for Pro, even after Typing', () => {
     const free = practiceContext(false);
     free.element('startpractice').handlers.click();
     assert.equal(free.ctx.started, 'scrollcards');
@@ -43,8 +59,53 @@ test('Practice starts Reveal directly for both Free and Pro, even after using Ty
     pro.ctx.practiceTypingEnabled = true;
     pro.element('startpractice').handlers.click();
     assert.equal(pro.ctx.page, undefined);
-    assert.equal(pro.ctx.started, 'scrollcards');
+    assert.equal(pro.ctx.goalLessonSession.exercises.length, 7);
+    assert.deepEqual([...new Set(pro.ctx.goalLessonSession.exercises.map(item => item.mode))], ['spaced','typing','reveal','quiz']);
+    assert.equal(pro.ctx.rendered, 'spaced');
+    assert.equal(pro.ctx.goalLessonSession.active, true);
     assert.equal(pro.ctx.practiceTypingEnabled, false);
+});
+
+test('a goal lesson switches through the existing renderers and counts each exercise and reveal once', () => {
+    const {ctx} = practiceContext();
+    ctx.startGoalLesson();
+    const session = ctx.goalLessonSession;
+    const rendered = [];
+    while (session.current) {
+        rendered.push(ctx.rendered);
+        const exercise = session.current;
+        ctx.revealGoalLessonCard();
+        ctx.revealGoalLessonCard();
+        ctx.recordStudyAnswer();
+        ctx.recordStudyAnswer();
+        ctx.renderGoalLessonExercise();
+        assert.equal(session.current, exercise, 'a settings refresh keeps the same exercise');
+        ctx.revealGoalLessonCard();
+        ctx.advanceGoalLesson();
+    }
+    assert.deepEqual(rendered, ['spaced','typing','reveal','quiz','spaced','typing','reveal']);
+    assert.equal(ctx.tomatoes, 7);
+    assert.equal(ctx.reviewCount, 7);
+    assert.equal(session.results.length, 7);
+    assert.equal(session.active, false);
+    assert.equal(ctx.done, true);
+    assert.equal(ctx.timerStarted, false);
+});
+
+test('changing a lesson exercise to another existing mode preserves reveal credit', () => {
+    const {ctx} = practiceContext();
+    ctx.startGoalLesson();
+    ctx.recordStudyAnswer();
+    const exercise = ctx.goalLessonSession.current;
+    for (const [mode, expected] of [['quiz','quiz'], ['typing','typing'], ['reveal','reveal'], ['spaced','spaced']]) {
+        exercise.mode = mode;
+        ctx.renderGoalLessonExercise();
+        ctx.recordStudyAnswer();
+        assert.equal(ctx.rendered, expected);
+    }
+    assert.equal(ctx.tomatoes, 1);
+    assert.equal(ctx.reviewCount, 1);
+    assert.equal(ctx.goalLessonSession.index, 0);
 });
 test('paid modes stay gated and a language is required', () => {
     const {ctx, element} = practiceContext(false);

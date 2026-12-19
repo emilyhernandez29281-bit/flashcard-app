@@ -34,9 +34,12 @@ Tomato Tails uses plain HTML, CSS, and JavaScript. No build step or package inst
 10. `implementation/categories.js`
 11. `implementation/practice-timer.js`
 12. `implementation/spaced-navigation.js`
-13. `implementation/script.js`
-14. `implementation/goal-filter.js`
-15. `implementation/ad-placement-preview.js`
+13. `implementation/goal-lesson.js` (plans mixed lessons and tracks rewards; `script.js` switches between the existing practice renderers)
+14. `implementation/collection-filter.js` (builds the Collection checkbox dropdown before the main script restores selections)
+15. `implementation/text-card-import.js` (validates text-file cards and removes duplicates before import)
+16. `implementation/script.js`
+17. `implementation/goal-filter.js`
+18. `implementation/ad-placement-preview.js`
 
 The domain helpers and storage adapters load before `script.js`, which connects them to the page. `landing-intro.js` remains available in `implementation/` but is not loaded by the current application page.
 

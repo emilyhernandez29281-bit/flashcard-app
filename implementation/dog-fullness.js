@@ -22,8 +22,14 @@
         {src:"images/dogparts/dizzydog%20(1).png", width:330, left:90, top:-53.4, feeling:"dizzy and very hungry"},
         {src:"images/dogparts/upsetdog8.png", width:324.10, left:91.45, top:-9.95, feeling:"ready for a meal with an empty tummy"}
     ];
-    function mood(value, happyMood = 0) {
+    function displayLevel(value, heartCount = 24) {
         const level = Math.max(0, Math.min(100, Number(value) || 0));
+        // Show half-heart steps so a tiny loss cannot look full while the dog looks hungry.
+        const steps = heartCount * 2;
+        return Math.round(level / 100 * steps) / steps * 100;
+    }
+    function mood(value, happyMood = 0) {
+        const level = displayLevel(value);
         if (level === 100) {
             const index = Number.isInteger(happyMood) ? Math.max(0, Math.min(7, happyMood)) : 0;
             return {width:330, left:90, ...happyMoods[index], stage:index + 9};
@@ -84,6 +90,8 @@
             state.workSinceGoal++;
         } else if (activity === "create") {
             gain = 4;
+        } else if (activity === "snack") {
+            gain = 10 + Math.floor(random() * 26);
         } else if (activity === "goal" && state.workSinceGoal > 0) {
             // Later sessions can earn again, but reopening a completed goal cannot.
             state.workSinceGoal = 0;
@@ -97,5 +105,5 @@
         state.updatedAt = now;
         return state.level;
     }
-    root.DogFullness = { normalize, level, reward, mood };
+    root.DogFullness = { normalize, level, reward, mood, displayLevel };
 })(globalThis);

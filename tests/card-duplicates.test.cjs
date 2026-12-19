@@ -16,7 +16,7 @@ function setup(existing = {}) {
     const ctx = vm.createContext({cards:[original], currentLanguage:'czech', currentSet:'locations', categoryAliases:{},
         showCategoryField:true, showPronunciationField:true, showSentenceField:true,
         cardForm:element(), cardTextInput:element(), cardPronunciationInput:element(), cardSentenceInput:element(), cardCategory:element(),
-        errorMessage:element(), successMessage:element(), masterFilter:{value:'all'},
+        errorMessage:element(), successMessage:element(), masterFilter:{value:'all'}, recentlyCreatedCardIds:new Set(),
         canCreateRecord:() => true, crypto:{randomUUID:() => 'new-card'},
         rewardDogFullness() {}, saveAppData() {},
         async persistNewRecord(kind, card) {ctx.cards.push(card); return true;},
@@ -34,6 +34,18 @@ function setup(existing = {}) {
         await ctx.cardForm.submit({preventDefault() {}});
     }};
 }
+
+test('collection shortcut tracks all successful creations and excludes duplicates or failed saves', async () => {
+    const {ctx, submit} = setup();
+    let nextId = 0;
+    ctx.crypto.randomUUID = () => `created-${++nextId}`;
+    await submit({word:'one'});
+    await submit({word:'one'});
+    await submit({word:'two'});
+    ctx.persistNewRecord = async () => false;
+    await submit({word:'not saved'});
+    assert.deepEqual(Array.from(ctx.recentlyCreatedCardIds), ['created-1', 'created-2']);
+});
 
 for (const [field, value] of Object.entries({pronunciation:'hra:t', sentence:'To je velký hrad.', category:['noun', 'locative'], definition:'fortress'})) {
     test(`the same word can be created with a different ${field}`, async () => {

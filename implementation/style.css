@@ -19,9 +19,18 @@
 #practiceTimerStatus button:focus, #practiceTimerStatus button:focus-visible,
 #practiceTimerStatus input:focus, #practiceTimerStatus input:focus-visible { outline:none; box-shadow:none; }
 .practice-timer-status[hidden] { display:none; }
-#practiceTimerStatus .practice-session-tomato { position:absolute; top:12%; left:6%; width:88%; height:auto; object-fit:contain; image-rendering:pixelated; pointer-events:none; }
+#practiceTimerStatus .practice-session-tomato {
+    position:absolute;
+    inset:7.5%;
+    width:85%;
+    height:85%;
+    object-fit:contain;
+    image-rendering:pixelated;
+    pointer-events:none;
+    z-index:0;
+}
 #practiceTimerStatus .practice-clock-leaf { display:block; width:100%; height:auto; object-fit:contain; image-rendering:pixelated; pointer-events:none; }
-.practice-session-clock-face { position:absolute; left:50%; top:60.36%; width:44%; aspect-ratio:1; transform:translate(-50%, -50%); display:grid; place-items:center; }
+.practice-session-clock-face { position:absolute; left:50%; top:62%; width:44%; aspect-ratio:1; transform:translate(-50%, -50%); display:grid; place-items:center; z-index:1; }
 .practice-session-clock-face svg { position:absolute; inset:0; display:block; width:100%; height:100%; overflow:visible; pointer-events:none; }
 #practiceTimerRing { transition:stroke-dashoffset .25s linear; }
 @media (prefers-reduced-motion:reduce) { #practiceTimerRing { transition:none; } }
@@ -30,8 +39,8 @@
 .practice-timer-status button::before { content:""; position:absolute; inset:-4px; }
 .practice-timer-status button:hover { transform:translate(-50%, -50%) scale(1.08); }
 .practice-timer-status button svg { display:block; width:100%; height:100%; pointer-events:none; }
-#practiceTimerPause { top:84%; left:50%; background-size:65% auto; padding:5.5%; transition:transform .15s ease; }
-#practiceTimerClose { top:12%; left:12%; width:76%; height:auto; aspect-ratio:auto; transform:none; transform-origin:center; padding:0; background:none; transition:transform .15s ease; }
+#practiceTimerPause { top:81%; left:50%; background-size:65% auto; padding:5.5%; transition:transform .15s ease; z-index:2; }
+#practiceTimerClose { top:11.5%; left:28%; width:44%; height:auto; aspect-ratio:auto; transform:none; transform-origin:center; padding:0; background:none; transition:transform .15s ease; z-index:2; }
 #practiceTimerClose:hover { transform:scale(1.06); filter:none; }
 @media (prefers-reduced-motion:reduce) { #practiceTimerClose, #practiceTimerPause { transition:none; } }
 #practiceTimerClose::before { inset:0; }
@@ -524,6 +533,8 @@ body.alt-bg .collection-tomato-vine { display:block; }
 #vendingMachinePanel .snack-progress::-moz-progress-bar { background:#f7c83f; border-radius:999px; }
 #vendingMachinePanel .snack-ready::after { background:transparent; }
 #vendingMachinePanel .snack-ready .snack-progress { box-shadow:0 0 5px #edca6e; }
+#vendingMachinePanel .vending-product.snack-ready img { cursor:grab; touch-action:none; }
+#dogphoto #dogHead.snack-drop-target { filter:drop-shadow(0 0 6px #f7c83f); }
 #snackDetails {
     width:min(360px, calc(100vw - 40px));
     max-height:calc(100dvh - 48px);
@@ -542,22 +553,59 @@ body.alt-bg .collection-tomato-vine { display:block; }
 #snackDetails h3 { margin:18px 0 5px; font-size:18px; }
 #snackDetails p { margin:6px 0 12px; }
 #snackImage { display:block; width:110px; height:100px; object-fit:contain; margin:0 auto; image-rendering:pixelated; }
+.snack-detail-art { position:relative; }
+.snack-mystery #snackImage { filter:brightness(0); opacity:.65; }
+.snack-mystery .snack-detail-art::after {
+    content:"?";
+    position:absolute;
+    inset:0;
+    display:grid;
+    place-items:center;
+    color:#FFF0C7;
+    text-shadow:2px 2px #713936;
+    font:60px/1 "Pixelify Sans", sans-serif;
+    pointer-events:none;
+}
 #snackClose { position:absolute; top:8px; right:10px; border:0; background:transparent; color:inherit; font:28px/1 sans-serif; cursor:pointer; padding:5px; }
 #snackDetailProgress { width:100%; height:10px; }
 #snackClaim { width:100%; margin-top:10px; padding:10px; border:2px solid #84373a; border-radius:8px; background:#84373a; color:#fff0c7; font:inherit; cursor:pointer; }
 #snackClaim:disabled { background:#ead5b6; color:#795852; cursor:default; }
 #snackDetails .snack-repeat-note { margin-top:12px; font-size:14px; }
-#snackReaction { color:#4c6542; }
 #snackDetails button:focus-visible { outline:3px solid #4c6542; outline-offset:3px; }
 #vendingMachinePanel .vending-product::after {
-    content:"";
+    content:"?";
     position:absolute;
     z-index:1;
     inset:0;
     border-radius:1.5cqw;
-    background:rgba(247,228,170,.55);
+    display:grid;
+    place-items:center;
+    color:#FFF0C7;
+    text-shadow:2px 2px #713936;
+    font:12cqw/1 "Pixelify Sans", sans-serif;
     pointer-events:none;
 }
+#vendingMachinePanel .vending-product.snack-discovered::after { content:none; }
+#vendingMachinePanel .vending-product.snack-discovered::before {
+    content:attr(data-reward-label);
+    position:absolute;
+    z-index:4;
+    bottom:0;
+    left:50%;
+    transform:translateX(-50%);
+    box-sizing:border-box;
+    max-width:100%;
+    padding:2px 4px;
+    border-radius:4px;
+    background:#FFF0C7;
+    color:#713936;
+    font:clamp(9px, 2.6cqw, 14px)/1.1 "Pixelify Sans", sans-serif;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    pointer-events:none;
+}
+#vendingMachinePanel .vending-product:not(.snack-discovered) img { filter:brightness(0); opacity:.65; }
 #vendingMachinePanel .vending-purchase-status {
     position:absolute;
     z-index:1;
@@ -626,23 +674,13 @@ body.alt-bg .collection-tomato-vine { display:block; }
     width:100%;
     height:100%;
 }
-#snackCollectTitle {
-    position:absolute;
-    top:21%;
+#vendingMachinePanel .vending-products {
+    top:19%;
     left:0;
     width:100%;
-    margin:0;
-    color:#934948;
-    font:700 5cqw/1 "Pixelify Sans", sans-serif;
-    text-align:center;
-}
-#vendingMachinePanel .vending-products {
-    top:37%;
-    left:10%;
-    width:80%;
-    height:55%;
+    height:73%;
     grid-auto-rows:100%;
-    gap:12px 6%;
+    gap:12px 2%;
     padding:3px 10px 3px 3px;
     box-sizing:border-box;
     overflow-x:hidden;
@@ -651,6 +689,11 @@ body.alt-bg .collection-tomato-vine { display:block; }
     scrollbar-width:thin;
 }
 #vendingProducts::-webkit-scrollbar { width:6px; }
+#vendingProducts::-webkit-scrollbar-button { display:none; width:0; height:0; }
+#vendingProducts::-webkit-scrollbar-track { background:transparent; }
+@supports selector(::-webkit-scrollbar) {
+    #vendingProducts { scrollbar-width:auto; scrollbar-color:auto; }
+}
 #vendingProducts::-webkit-scrollbar-thumb {
     background-color:#C8715E;
     border-radius:10px;
@@ -662,29 +705,36 @@ body.alt-bg .collection-tomato-vine { display:block; }
     max-width:100%;
     height:100%;
     box-sizing:border-box;
-    padding:6%;
+    padding:2%;
     object-fit:contain;
     object-position:center;
     transform:none;
 }
 #vendingMachinePanel .vending-products .vending-product[data-name="Tomato ice cream"] img { padding:10%; }
+#vendingMachinePanel .vending-products .vending-product[data-name="Tomato cereal"] img { padding:0; }
 #vendingMachinePanel .snack-progress-display {
-    top:50%;
-    left:50%;
-    bottom:auto;
-    width:12cqw;
+    top:auto;
+    left:auto;
+    right:4%;
+    bottom:4%;
+    width:clamp(24px, 6cqw, 38px);
     aspect-ratio:1;
-    transform:translate(-50%, -50%);
+    transform:none;
     box-sizing:border-box;
-    display:grid;
+    display:none;
     place-items:center;
     padding:0;
     border-radius:50%;
-    background:transparent;
+    background:#FFF0C7;
+    border:2px solid #934948;
     color:#934948;
 }
+#vendingMachinePanel .snack-discovered .snack-progress-display {
+    display:grid;
+    bottom:clamp(20px, 4cqw, 28px);
+}
 #vendingMachinePanel .snack-progress-display::before {
-    content:"";
+    content:none;
     position:absolute;
     inset:0;
     border-radius:50%;
@@ -693,7 +743,7 @@ body.alt-bg .collection-tomato-vine { display:block; }
 }
 #vendingMachinePanel .snack-progress-count {
     z-index:1;
-    font-size:2.3cqw;
+    font-size:clamp(14px, 3cqw, 20px);
     text-shadow:0 1px 1px #F7E4AA, 0 -1px 1px #F7E4AA;
 }
 /* Retain native progress semantics for assistive technology behind the visible ring. */
@@ -808,13 +858,15 @@ body.alt-bg .collection-tomato-vine { display:block; }
     background:rgba(255, 255, 255, 0.2);
 }
 #vendingTomatoGhost,
-.vending-tomato-ghost {
+.vending-tomato-ghost,
+.snack-drag-ghost {
     position:fixed;
     z-index:10000;
     pointer-events:none;
     image-rendering:pixelated;
     transform:translate(-50%, -50%);
 }
+.snack-drag-ghost { width:64px; height:64px; object-fit:contain; }
 #vendingMachinePanel .vending-machine-art {
     position:relative;
     z-index:0;
@@ -1309,7 +1361,103 @@ body.auth-locked #dogphoto #dogHead { pointer-events:none; }
     transform:translate(-50%, -50%);
     z-index:auto;
     object-fit:contain;
+    image-rendering:pixelated;
 }
+
+#goalAchievement #achievementGif[hidden],
+#goalGiftPopup [hidden] { display:none; }
+
+#goalGiftPopup .goal-food-reward {
+    position:absolute;
+    top:55%;
+    left:50%;
+    width:30%;
+    height:37%;
+    object-fit:contain;
+    image-rendering:pixelated;
+    transform:translate(-50%, -50%);
+    opacity:0;
+    z-index:1;
+}
+
+#goalGiftPopup .goal-food-reward.is-opening { animation:goalFoodReveal 1190ms 340ms ease-out both; }
+#goalGiftPopup .goal-food-reward.is-revealed { opacity:1; }
+
+@keyframes goalFoodReveal {
+    from { opacity:0; transform:translate(-50%, -20%) scale(.6); }
+    to { opacity:1; transform:translate(-50%, -50%) scale(1); }
+}
+
+@media (prefers-reduced-motion:reduce) {
+    #goalGiftPopup .goal-food-reward.is-opening { animation:none; opacity:1; }
+}
+
+#goalGiftPopup {
+    position:fixed;
+    inset:50% auto auto 50%;
+    transform:none;
+    margin:0;
+    z-index:110;
+    width:min(260px, calc(100vw - 32px));
+    max-height:calc(100dvh - 32px);
+    box-sizing:border-box;
+    overflow:auto;
+    padding:14px;
+    border:3px solid #934948;
+    border-radius:12px;
+    background:#D6DCC0;
+    color:#934948;
+    font-family:"Pixelify Sans", sans-serif;
+}
+#goalGiftPopup::backdrop { background:#40282488; }
+#goalGiftTitle { margin:7px 20px 8px; font-size:14px; text-align:center; }
+#goalFoodAnnouncement { margin:8px 0 0; font-size:14px; line-height:1.4; text-align:center; overflow-wrap:anywhere; }
+#goalGiftFeedOptions { text-align:center; font-size:12px; line-height:1.4; }
+#goalGiftFeedOptions p { margin:8px 0; }
+#feedGoalGift { min-height:44px; padding:6px 12px; border:2px solid #934948; border-radius:8px; background:#F7E4AA; color:inherit; font:inherit; cursor:pointer; }
+#feedGoalGift:focus-visible { outline:2px dashed #934948; outline-offset:2px; }
+#goalGiftPopup:has(#goalGiftFeedOptions:not([hidden])) .goal-food-reward { cursor:grab; touch-action:none; }
+.goal-gift-stage { position:relative; width:100%; aspect-ratio:1; }
+#goalGiftGif { display:block; width:100%; height:auto; image-rendering:pixelated; }
+#openGoalGift {
+    display:flex; flex-direction:column; align-items:center; width:100%; min-height:44px;
+    padding:0; border:0; border-radius:8px; background:transparent; color:inherit;
+    font:13px "Pixelify Sans", sans-serif; cursor:pointer; box-shadow:none;
+}
+#openGoalGift img { display:block; width:100%; height:auto; image-rendering:pixelated; }
+#openGoalGift.is-shaking img { animation:goalGiftShake 650ms ease-in-out; }
+#openGoalGift:disabled { cursor:default; }
+#openGoalGift:focus-visible { outline:2px dashed #934948; outline-offset:2px; }
+@keyframes goalGiftShake {
+    0%, 100% { transform:translateX(0) rotate(0); }
+    15% { transform:translateX(-3px) rotate(-3deg); }
+    30% { transform:translateX(3px) rotate(3deg); }
+    45% { transform:translateX(-5px) rotate(-5deg); }
+    60% { transform:translateX(5px) rotate(5deg); }
+    75% { transform:translateX(-4px) rotate(-4deg); }
+    90% { transform:translateX(4px) rotate(4deg); }
+}
+@media (prefers-reduced-motion:reduce) {
+    #openGoalGift.is-shaking img { animation:none; }
+}
+#closeGoalGift {
+    position:absolute; top:0; right:0; width:44px; height:44px;
+    border:0; background:transparent; color:inherit; font:28px/1 sans-serif; cursor:pointer;
+}
+#closeGoalGift:focus-visible, #closeGoalPreview:focus-visible { outline:2px dashed #934948; outline-offset:2px; }
+.goal-achievement.is-preview {
+    position:fixed; top:50%; left:50%; width:min(92vw, 500px); height:auto;
+    transform:translate(-50%, -50%); z-index:101;
+}
+.goal-achievement.is-preview .goal-achievement-actions { display:none; }
+.goal-achievement.is-preview .goal-achievement-content::before,
+.goal-achievement.is-preview .goal-achievement-content::after { display:none; }
+#closeGoalPreview {
+    position:absolute; right:4%; bottom:0; z-index:3; min-height:44px;
+    padding:6px 12px; border:2px solid #934948; border-radius:6px;
+    background:#F7E4AA; color:#934948; font:14px "Pixelify Sans", sans-serif; cursor:pointer;
+}
+#closeGoalPreview[hidden] { display:none; }
 
 .goal-achievement-actions {
     display:contents;
@@ -1539,6 +1687,19 @@ body.auth-locked .dog-fullness,
     top:var(--head-top, -5px);
     z-index:2;
 }
+
+#dogphoto .dog-eating-head {
+    position:absolute;
+    width:66%;
+    left:18%;
+    top:-11.6%;
+    z-index:2;
+    pointer-events:none;
+    image-rendering:pixelated;
+}
+
+#dogphoto:has(.dog-eating-head:not([hidden])) #dogHead { opacity:0; }
+#dogphoto:has(#dogHead:focus-visible) .dog-eating-head { outline:2px dashed #934948; outline-offset:-12px; }
 
 #dogphoto .dog-legs {
     width:var(--legs-width, 230px);
@@ -2016,6 +2177,41 @@ background:transparent;
   visibility: hidden;
 }
 
+/* Anchor the shortcut to the message without moving the message or form. */
+#viewCreatedCards {
+    position:absolute;
+    top:12px;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    left:50%;
+    transform:translateX(-50%);
+    width:max-content;
+    max-width:min(280px, 75vw);
+    min-height:44px;
+    padding:0 4px;
+    border:0;
+    background:transparent;
+    color:inherit;
+    font:inherit;
+    text-decoration:underline;
+    text-underline-offset:3px;
+    cursor:pointer;
+}
+
+#viewCreatedCards:focus-visible {
+    outline:2px dashed #934948;
+    outline-offset:2px;
+}
+
+#notesContainer .note-card-details.newly-created-card {
+    overflow:visible;
+}
+
+#notesContainer .newly-created-card .note-card-face {
+    filter:drop-shadow(0 0 3px #D99016) drop-shadow(0 0 8px #F2B632);
+}
+
 .form-message-area {
     position: relative;
     height: 14px;
@@ -2163,7 +2359,7 @@ background:transparent;
 #newCategoryName { width: 100%; margin: 5px 0; }
 .category-manager button { cursor: pointer; }
 .category-manager button:disabled { opacity: .6; cursor: default; }
-/* Category labels size their buttons; extra buttons wrap within the form. */
+/* Keep each page of categories on one row within the form. */
 .category-buttons { position:relative; min-height:29px; }
 #cardForm.all-card-fields-visible .category-buttons { min-height:24px; }
 .category-buttons .category-btn { position: relative; }
@@ -2214,8 +2410,10 @@ background:transparent;
 #cardForm .category-page-previous::before { transform:rotate(-135deg); }
 #cardForm .category-page-arrow:focus-visible { outline:1px dashed #a94a4a; outline-offset:1px; }
 .category-slot-label {
-    white-space: normal;
-    overflow-wrap: anywhere;
+    display:block;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
     text-transform: none;
     pointer-events: none;
 }
@@ -2533,7 +2731,7 @@ background:transparent;
 
 .category-buttons {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     align-content: start;
     gap: 6px;
@@ -2555,7 +2753,7 @@ background:transparent;
     height: auto;
     min-height: 29px;
     cursor: pointer;
-    padding: 6px 9px;
+    padding: 6px;
     border: 3px dashed #E07A7A;
     border-radius: 10px;
     background: var(--category-bg);
@@ -2746,9 +2944,17 @@ body.alt-bg #notesContainer.calendar-view:has(.collection-hotdog-months) {
     pointer-events: none;
 }
 .collection-hotdog-month:hover,
-.collection-hotdog-month:focus-visible {
+.collection-hotdog-month:focus-visible,
+.collection-hotdog-month[aria-current="date"] {
     transform: translateY(var(--hotdog-lift));
     z-index: 4;
+}
+.collection-hotdog-month[aria-current="date"] {
+    animation:currentMonthRise 450ms ease both;
+}
+@keyframes currentMonthRise {
+    from { transform:translateY(0); }
+    to { transform:translateY(var(--hotdog-lift)); }
 }
 .collection-hotdog-month:focus-visible { outline: 2px dashed #934948; outline-offset: 2px; }
 .collection-hotdog-box img.collection-hotdog-box-front {
@@ -2823,6 +3029,7 @@ body.alt-bg #notesContainer.calendar-view:has(.collection-hotdog-months) {
 }
 @media (prefers-reduced-motion: reduce) {
     .collection-hotdog-month { transition: none; }
+    .collection-hotdog-month[aria-current="date"] { animation:none; }
 }
 
 .collection-calendar-months,
@@ -4426,7 +4633,33 @@ body #notesContainer .note-card-face.note-card-back .note-card-text {
     filter:brightness(1.05);
     outline:none;
 }
-.tomato-category-menu button[aria-checked="true"] { font-weight:bold; }
+.tomato-category-menu button,
+.collection-table .table-property-option {
+    display:flex;
+    align-items:center;
+    gap:4px;
+    text-align:left;
+    overflow-wrap:anywhere;
+}
+.tomato-category-menu button::before,
+.collection-table .table-property-option::before {
+    content:"";
+    display:grid;
+    place-content:center;
+    flex:0 0 16px;
+    width:16px;
+    height:20px;
+}
+.tomato-category-menu button[aria-checked="true"]::before,
+.collection-table .table-property-option[aria-selected="true"]::before {
+    content:"\2713";
+    color:#A33036;
+    font:22px/1 cursive;
+}
+.tomato-category-menu button[aria-checked="true"],
+.collection-table .table-property-option[aria-selected="true"] {
+    font-weight:bold;
+}
 .note-card-details .filter-select:focus-visible { outline:2px solid #A94A4A; outline-offset:2px; }
 .filter-select{
     appearance:none;
@@ -4462,7 +4695,8 @@ height: 120px;
 opacity:10;
 top:44%;
 left:33.20%;
-z-index:5;
+/* Keep practice controls above the dog's transparent image area. */
+z-index:7;
 }
 #scrollcards p{
     display:flex;
@@ -4515,10 +4749,6 @@ z-index:5;
 #scrollcards.spaced-repetition-mode > .settings-btn,
 #scrollcards.spaced-repetition-mode > .spaced-master-btn {
     top:4px;
-}
-
-#scrollcards.spaced-repetition-mode > .practice-settings-panel {
-    top:2px;
 }
 
 /* Center the empty state on the illustrated red board in every practice mode. */
@@ -5156,6 +5386,7 @@ z-index:5;
 
 #dash-bar{
     --collection-control-height:34px;
+    --collection-control-font-size:16px;
     position:fixed;
     /* Align this toolbar with the top dotted strip of collectback.png. */
     top:max(16px, calc(50vh - 275px));
@@ -5194,13 +5425,14 @@ z-index:5;
         flex:1 1 0;
         width:auto;
     }
-    body.alt-bg #masterFilter {
+    body.alt-bg #masterFilterControl {
         flex:0 0 auto;
     }
 }
 
 .view-toggle-btn {
     padding:4px 7px;
+    font-size:var(--collection-control-font-size, 14px);
 }
 
 .view-toggle-btn.active-view {
@@ -5208,7 +5440,14 @@ z-index:5;
     color:#F8E8BB;
 }
 
-#masterFilter{
+#masterFilterControl{
+    position:relative;
+    width:118px;
+    max-width:100%;
+    min-width:0;
+    padding:2px 6px;
+    gap:4px;
+    font-size:var(--collection-control-font-size, 14px);
     text-align:center;
     color:#F7E4AA;
     border-radius:5px;
@@ -5216,6 +5455,150 @@ z-index:5;
     background-color:#DB6B5C;
     outline:none;
     font-family: "Pixelify Sans", sans-serif;
+}
+
+#masterFilterControl:has(.collection-filter-toggle:focus-visible) {
+    outline:2px solid #85A48C;
+    outline-offset:2px;
+}
+
+#masterFilterControl:has(.hidden-Filter),
+#masterFilter {
+    display:none;
+}
+
+.collection-filter-toggle {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:4px;
+    width:100%;
+    min-width:0;
+    height:100%;
+    overflow:hidden;
+    padding:0;
+    border:0;
+    background:transparent;
+    color:inherit;
+    font:inherit;
+    cursor:pointer;
+}
+
+.collection-filter-summary {
+    flex:1 1 auto;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.collection-filter-toggle::after {
+    flex:0 0 auto;
+    content:"▾";
+}
+
+#collectionFilterOptions {
+    position:absolute;
+    top:calc(100% + 3px);
+    right:-3px;
+    z-index:40;
+    box-sizing:border-box;
+    width:max-content;
+    min-width:calc(100% + 6px);
+    max-width:calc(100vw - 24px);
+    max-height:min(200px, 60dvh);
+    overflow-y:auto;
+    padding:0;
+    border:3px solid #85A48C;
+    border-radius:5px;
+    background:#DB6B5C;
+    color:#84373A;
+    font-size:14px;
+    text-align:left;
+}
+
+#collectionFilterOptions::-webkit-scrollbar {
+    width:10px;
+}
+
+#collectionFilterOptions::-webkit-scrollbar-track {
+    background:#F0AA89;
+    border-radius:5px;
+}
+
+#collectionFilterOptions::-webkit-scrollbar-thumb {
+    background:#BC5952;
+    border:2px solid #F0AA89;
+    border-radius:5px;
+}
+
+#collectionFilterOptions::-webkit-scrollbar-thumb:hover {
+    background:#E07A7A;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    #collectionFilterOptions {
+        scrollbar-width:thin;
+        scrollbar-color:#BC5952 #F0AA89;
+    }
+}
+
+#collectionFilterOptions[hidden] { display:none; }
+.collection-filter-hint {
+    position:absolute;
+    width:1px;
+    height:1px;
+    padding:0;
+    margin:-1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+    white-space:nowrap;
+}
+
+.collection-filter-option {
+    display:flex;
+    align-items:center;
+    gap:4px;
+    box-sizing:border-box;
+    padding:4px 8px;
+    margin:0;
+    cursor:pointer;
+    overflow-wrap:anywhere;
+}
+
+.collection-filter-option:hover,
+.collection-filter-option:focus-within {
+    background-color:#85A48C !important;
+    color:#fff5da;
+}
+
+.collection-filter-option input {
+    appearance:none;
+    display:grid;
+    place-content:center;
+    flex:0 0 16px;
+    width:16px;
+    height:20px;
+    margin:0;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    cursor:pointer;
+}
+
+.collection-filter-option input:checked::after {
+    content:"✓";
+    color:#A33036;
+    font:22px/1 cursive;
+}
+
+@media (pointer:coarse) {
+    .collection-filter-option { min-height:44px; }
+}
+
+.collection-filter-option input:focus-visible {
+    outline:2px solid #84373A;
+    outline-offset:2px;
 }
 .search-bar {
     display: none;
@@ -5228,11 +5611,15 @@ z-index:5;
     min-width: 0;
     transform: none;
     z-index: 30;
-    padding: 5px 15px;
+    padding: 5px 15px 5px 40px;
     border-radius: 20px;
-    border: 3px dashed #DB6B5C;
+    border: 4px dashed #DB6B5C;
     outline: none;
     background-color: #F0AA89;
+    background-image: url("../images/icons/search.svg");
+    background-repeat: no-repeat;
+    background-position: 12px center;
+    background-size: 18px 18px;
     font-family: "Pixelify Sans", sans-serif;
     color:#85A48C;
 
@@ -5246,9 +5633,13 @@ z-index:5;
 }
 
 .search-bar,
-#masterFilter {
+#masterFilterControl {
     box-sizing:border-box;
     height:var(--collection-control-height, 34px);
+}
+
+#masterFilterControl {
+    height:calc(var(--collection-control-height, 34px) - 4px);
 }
 
 .search-bar::placeholder {
@@ -5256,7 +5647,12 @@ z-index:5;
     opacity: 1;
 }
 
-body:has(#notesContainer.calendar-view) #masterFilter {
+.search-bar:focus-visible {
+    outline: 2px solid #222;
+    outline-offset: 2px;
+}
+
+body:has(#notesContainer.calendar-view) #masterFilterControl {
     display:none;
 }
 
@@ -5417,7 +5813,8 @@ body:has(#notesContainer.calendar-view) .search-bar {
     padding-top:0;
     align-items:center;
     text-align:center;
-    z-index:5;
+    /* The Back button must stay above the dog's clickable layer (6). */
+    z-index:7;
     position:absolute;
     display:flex;
     flex-direction:column;
@@ -6309,15 +6706,6 @@ text-align:center;
         right:-12px;
     }
 
-    .practice-settings-panel {
-        top:-29px;
-        left:40px;
-    }
-
-    #scrollcards.spaced-repetition-mode > .practice-settings-panel {
-        top:-5px;
-    }
-
     #ketchupMeterContainer {
         position:fixed;
         right:18px;
@@ -6375,6 +6763,10 @@ text-align:center;
     }
 
     .goal-achievement-gif-frame {
+        position:relative;
+        top:auto;
+        left:auto;
+        transform:none;
         width:220px;
         height:220px;
     }
@@ -6422,9 +6814,9 @@ text-align:center;
         font-size:16px;
     }
 
-    #masterFilter {
+    #masterFilterControl {
         min-height:42px;
-        font-size:14px;
+        font-size:15px;
     }
 
     .view-toggle-btn,
@@ -6432,6 +6824,10 @@ text-align:center;
         min-height:40px;
         padding:6px 9px;
         font-size:13px;
+    }
+
+    .view-toggle-btn {
+        font-size:15px;
     }
 
     #notesContainer,
@@ -6748,7 +7144,7 @@ text-align:center;
         width:100%;
         height:var(--collection-control-height);
         min-width:0;
-        padding:3px 8px;
+        padding:3px 8px 3px 40px;
         font-size:16px;
     }
 
@@ -6757,14 +7153,14 @@ text-align:center;
         grid-column:2 / 4;
     }
 
-    body.alt-bg #masterFilter {
+    body.alt-bg #masterFilterControl {
         grid-column:3;
         grid-row:1;
         box-sizing:border-box;
         width:100%;
         min-width:0;
         height:28px;
-        font-size:16px;
+        font-size:11px;
     }
 
     body.alt-bg .collection-view-toggle {
@@ -6787,7 +7183,7 @@ text-align:center;
         height:28px;
         min-height:28px;
         padding:2px 1px;
-        font-size:9px;
+        font-size:11px;
     }
 
     body.alt-bg #notesContainer,
@@ -7268,7 +7664,7 @@ text-align:center;
     }
 
     body.alt-bg .search-bar,
-    body.alt-bg #masterFilter {
+    body.alt-bg #masterFilterControl {
         font-size:16px;
     }
 }
@@ -7678,12 +8074,323 @@ text-align:center;
 #practiceTimerRemaining:focus { outline:none; box-shadow:none; }
 #practiceTimerRemaining[aria-invalid="true"] { outline:2px solid #B3443D; }
 
+/* Create-card settings share the practice drawer's artwork and board alignment. */
+#cardSettingsPanel {
+    --card-setting-size:35px;
+    --drawer-direction:-1;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    gap:0;
+    width:var(--card-setting-size);
+    max-height:none;
+    bottom:auto;
+    right:auto;
+    transform:none;
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    box-shadow:none;
+    overflow:visible;
+    z-index:12;
+}
+#cardSettingsPanel[hidden] { display:none; }
+#cardSettingsPanel.is-opening { animation:cardSettingsReveal 260ms cubic-bezier(.2,.8,.2,1) both; }
+#cardSettingsPanel > .card-setting-control {
+    position:relative;
+    isolation:isolate;
+    margin:0;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    cursor:pointer;
+    display:grid;
+    place-content:center;
+    place-items:center;
+    gap:0;
+    box-sizing:border-box;
+    width:var(--card-setting-size);
+    height:var(--card-setting-size);
+    min-height:0;
+    padding:0;
+}
+#cardSettingsPanel > .card-setting-control::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    background:url("../images/icons/settingbox.png") center / 100% 100% no-repeat;
+    transform:scaleX(-1);
+    pointer-events:none;
+}
+#cardSettingsPanel > .card-setting-control input {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    margin:0;
+    opacity:0;
+    z-index:2;
+    cursor:pointer;
+}
+#cardSettingsPanel .card-setting-icon {
+    width:calc(var(--card-setting-size) * .46);
+    height:calc(var(--card-setting-size) * .46);
+    transform:translateX(calc(var(--card-setting-size) * -.071429));
+    object-fit:contain;
+    image-rendering:pixelated;
+    color:#FFEAF0;
+    z-index:1;
+    pointer-events:none;
+}
+#cardSettingsPanel > .card-setting-control:has(input:checked)::after,
+#cardSettingsPanel > .card-setting-control[aria-expanded="true"]::after {
+    content:"";
+    position:absolute;
+    inset:14.2857% 28.5714% 14.2857% 14.2857%;
+    z-index:0;
+    background:#A94A4A;
+    pointer-events:none;
+}
+#cardSettingsPanel > .card-setting-control:hover { filter:brightness(1.08); }
+#cardSettingsPanel > .card-setting-control:has(input:focus-visible),
+#cardSettingsPanel > .card-setting-control:focus-visible { outline:2px solid #934948; outline-offset:2px; }
+@media (prefers-reduced-motion:reduce) {
+    #cardSettingsPanel.is-opening { animation:none; }
+}
+
+@keyframes cardSettingsReveal {
+    from { opacity:0; transform:translateX(-24px); }
+    to { opacity:1; transform:translateX(0); }
+}
+#cardImportDialog {
+    box-sizing:border-box;
+    width:min(440px, calc(100vw - 24px));
+    max-height:calc(100dvh - 24px);
+    overflow:auto;
+    padding:20px;
+    border:4px solid #E2806A;
+    border-radius:12px;
+    background:#FFF0D2;
+    color:#934948;
+    font-family:"Pixelify Sans", sans-serif;
+}
+#cardImportDialog::backdrop { background:#653D3D66; }
+#cardImportDialog h2 { margin:0 0 10px; font-size:23px; }
+#cardImportDialog p { line-height:1.4; }
+#cardImportDialog label { display:block; margin-bottom:6px; }
+#cardImportDialog input { box-sizing:border-box; width:100%; min-height:44px; }
+#cardImportPreview { padding-left:22px; overflow-wrap:anywhere; }
+.card-import-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; }
+#cardImportDialog button { min-height:44px; padding:8px 12px; border:2px solid #934948; border-radius:6px; background:#F0AA89; color:#6F3838; font:inherit; cursor:pointer; }
+#cardImportDialog button:disabled { opacity:.55; cursor:default; }
+#cardImportDialog :focus-visible { outline:2px solid #934948; outline-offset:3px; }
+#cardSettingsPanel .card-notes-panel {
+    position:absolute;
+    top:calc(var(--card-setting-size) - 10px);
+    right:calc(100% - 4px);
+    box-sizing:border-box;
+    width:132px;
+    max-height:calc(var(--card-board-height, 171px) * .65 + 6px);
+    padding:0;
+    border:2px solid #A76354;
+    border-radius:8px 0 8px 8px;
+    overflow:hidden;
+    overflow-y:auto;
+    background:#FFF0CC;
+    color:#6B4640;
+    box-shadow:2px 4px 0 #93494822;
+    text-align:left;
+}
+#cardNotesPanel[hidden] { display:none; }
+#cardNotesPanel .card-notes-list { padding:1px 5px; background:#DDE5BF; }
+#cardNotesPanel .card-notes-footer { min-height:20px; border-top:1px solid #BDCA9D; }
+#cardNotesPanel .card-notes-plus {
+    display:block;
+    width:26px;
+    margin:1px 0 0 7px;
+    color:#C96755;
+    font:18px/1 "Pixelify Sans", sans-serif;
+    text-align:center;
+    pointer-events:none;
+    user-select:none;
+}
+#cardNotesPanel .card-note-row {
+    position:relative;
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) 28px;
+    align-items:center;
+    gap:2px;
+    min-height:36px;
+    font-size:11px;
+    line-height:1.1;
+    letter-spacing:.2px;
+}
+#cardNotesPanel .card-note-row input {
+    position:absolute;
+    top:0;
+    right:0;
+    width:36px;
+    height:36px;
+    margin:0;
+    opacity:0;
+    cursor:pointer;
+    z-index:2;
+}
+#cardNotesPanel .note-visibility-icon {
+    justify-self:center;
+    width:22px;
+    height:22px;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:2;
+    pointer-events:none;
+}
+#cardNotesPanel input:checked + .note-visibility-icon { color:#405C47; }
+#cardNotesPanel input:checked + .note-visibility-icon .eye-slash { display:none; }
+#cardNotesPanel input:focus-visible + .note-visibility-icon { outline:2px solid #934948; outline-offset:4px; }
+
+/* Drawers use board coordinates measured by positionPracticeSettings. */
+#scrollcards .practice-settings-panel {
+    top:0;
+    left:0;
+    width:304px;
+    max-width:none;
+    height:0;
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    box-shadow:none;
+    pointer-events:none;
+}
+#scrollcards .practice-settings-side {
+    position:absolute;
+    top:0;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    width:44px;
+    pointer-events:auto;
+}
+#scrollcards .practice-settings-panel.is-opening .practice-settings-side {
+    animation:practiceDrawerReveal 260ms cubic-bezier(.2,.8,.2,1) both;
+}
+#scrollcards .practice-settings-left {
+    --left-setting-size:calc(var(--practice-board-height, 171px) * .205);
+    right:calc(97.145% - var(--left-setting-size) * .142857 + 3px);
+    top:calc(var(--practice-board-height, 171px) * .07 - 12px);
+    width:var(--left-setting-size);
+    gap:0;
+    --drawer-direction:1;
+}
+#scrollcards .practice-settings-right {
+    --right-setting-size:calc(var(--practice-board-height, 171px) * .205);
+    /* Account for the artwork's transparent margins, with a small outward offset. */
+    left:calc(96.75% - var(--right-setting-size) * .142857 + 3px);
+    top:calc(var(--practice-board-height, 171px) * .07 - 12px);
+    width:var(--right-setting-size);
+    gap:0;
+    --drawer-direction:-1;
+}
+#scrollcards .practice-settings-side > button {
+    position:relative;
+    display:grid;
+    place-content:center;
+    place-items:center;
+    box-sizing:border-box;
+    width:44px;
+    height:44px;
+    min-height:44px;
+    margin:0;
+    padding:8px;
+    border:0;
+    border-radius:0;
+    background:transparent url("../images/icons/settingbox.png") center / 100% 100% no-repeat;
+    cursor:pointer;
+}
+#scrollcards .practice-settings-left > button {
+    width:var(--left-setting-size);
+    height:var(--left-setting-size);
+    min-height:0;
+    padding:0;
+}
+#scrollcards .practice-settings-right > button {
+    width:var(--right-setting-size);
+    height:var(--right-setting-size);
+    min-height:0;
+    padding:0;
+    background:none;
+    isolation:isolate;
+}
+/* Mirror only the box artwork, keeping the icon and hit target in place. */
+#scrollcards .practice-settings-right > button::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    background:transparent url("../images/icons/settingbox.png") center / 100% 100% no-repeat;
+    transform:scaleX(-1);
+    pointer-events:none;
+}
+#scrollcards .practice-settings-side .practice-setting-icon {
+    z-index:1;
+    display:block;
+    width:24px;
+    height:24px;
+    object-fit:contain;
+    image-rendering:pixelated;
+    border-radius:0;
+    background:transparent;
+    box-shadow:none;
+    outline:none;
+}
+#scrollcards .practice-settings-side > button[aria-pressed="true"]::after {
+    content:"";
+    position:absolute;
+    inset:14.2857% 14.2857% 14.2857% 28.5714%;
+    z-index:0;
+    background:#A94A4A;
+    pointer-events:none;
+}
+#scrollcards .practice-settings-right > button[aria-pressed="true"]::after {
+    inset:14.2857% 28.5714% 14.2857% 14.2857%;
+}
+#scrollcards .practice-settings-right .practice-setting-icon {
+    width:calc(var(--right-setting-size) * .46);
+    height:calc(var(--right-setting-size) * .46);
+    transform:translateX(calc(var(--right-setting-size) * -.071429));
+}
+#scrollcards .practice-settings-right [data-practice-setting="clock-visible"] .practice-setting-icon {
+    width:calc(var(--right-setting-size) * .52);
+    height:calc(var(--right-setting-size) * .52);
+}
+/* The original box's light center sits slightly to the right of its canvas center. */
+#scrollcards .practice-settings-left .practice-setting-icon {
+    width:calc(var(--left-setting-size) * .46);
+    height:calc(var(--left-setting-size) * .46);
+    transform:translateX(calc(var(--left-setting-size) * .071429));
+}
+#scrollcards .practice-settings-side > button:hover { filter:brightness(1.08); }
+#scrollcards .practice-settings-side > button:focus-visible { outline:2px solid #934948; outline-offset:2px; }
+#scrollcards:has(.practice-settings-panel:not([hidden])) :is(.nextcard-btn, .previouscard-btn, .quiz-nav-btn) {
+    visibility:hidden;
+    pointer-events:none;
+}
+@keyframes practiceDrawerReveal {
+    from { opacity:0; transform:translateX(calc(var(--drawer-direction) * 32px)); clip-path:inset(0 50%); }
+    to { opacity:1; transform:translateX(0); clip-path:inset(0); }
+}
+@media (prefers-reduced-motion:reduce) {
+    #scrollcards .practice-settings-panel.is-opening .practice-settings-side { animation:none; }
+}
+
 /* Lift the settings container above the decorative leaf while it is open. */
 #scrollcards:has(.practice-settings-panel:not([hidden])) { z-index:9; }
 
 /* Quiz content starts 25px above Reveal; keep its settings at the same board position. */
 #scrollcards.quiz-mode > .settings-btn { top:5px; }
-#scrollcards.quiz-mode > .practice-settings-panel { top:3px; }
 
 /* Match Reveal and Quiz's settings coordinates in the 800 x 500 scene.
    The centered summary starts at (244.5, 175); its button belongs at
@@ -7698,14 +8405,6 @@ text-align:center;
     left:3.1px;
     z-index:61;
 }
-#scrollcards.spaced-repetition-mode:has(> .review-progress) > .practice-settings-panel,
-#scrollcards.spaced-repetition-mode:has(> .no-created-cards) > .practice-settings-panel {
-    top:23px;
-    left:41.1px;
-    max-width:calc(100% - 41.1px);
-    flex-wrap:wrap;
-}
-
 /* Keep the goal sentence and its inline controls inside the hot dog's red center. */
 #goalPopup { width:min(250px, 94vw); }
 #goalPopupForm {
@@ -8003,4 +8702,3 @@ body.alt-bg #notesContainer.table-view .collection-table-wrap {
     padding:.1em .45em;
 }
 .quiz-card-details:has(.category-badges) { height:auto; min-height:14px; }
-

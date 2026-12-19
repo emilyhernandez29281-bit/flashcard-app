@@ -99,12 +99,12 @@
 
     function settingsMarkup() {
         const label = runningMode === "stopwatch" ? "Show stopwatch" : "Show timer";
-        return `<button type="button" class="practice-symbol-toggle" title="${label}" data-practice-setting="clock-visible" aria-label="${label}" aria-pressed="${!clockHidden}"><img class="practice-setting-icon" src="images/icons/clockicon.png" alt="" aria-hidden="true" draggable="false"></button>`;
+        return `<button type="button" class="practice-symbol-toggle" title="${label}" data-practice-setting="clock-visible" aria-label="${label}" aria-pressed="${!clockHidden}"><img class="practice-setting-icon" src="images/icons/pinkclocksymbol.png" alt="" aria-hidden="true" draggable="false"></button>`;
     }
 
     function standaloneSettingsMarkup() {
         const setting = settingsMarkup();
-        return setting ? `<button type="button" class="settings-btn" aria-label="Open practice settings" aria-expanded="false" aria-controls="practiceSettingsPanel"><img src="images/shared/settingsbutton.png" alt=""></button><div id="practiceSettingsPanel" class="practice-settings-panel" hidden>${setting}</div>` : "";
+        return setting ? `<button type="button" class="settings-btn" aria-label="Open practice settings" aria-expanded="false" aria-controls="practiceSettingsPanel"><img src="images/shared/settingsbutton.png" alt=""></button><div id="practiceSettingsPanel" class="practice-settings-panel" hidden><div class="practice-settings-side practice-settings-right" role="group" aria-label="Clock display">${setting}</div></div>` : "";
     }
 
     function display() {
